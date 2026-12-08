@@ -29,7 +29,42 @@ public class HashTable {
     }
 
     public void put(String path, FsNode node) {
-        // implementasi chaining & resize di load factor > 0.75
+        if (path == null || node == null) {
+            throw new IllegalArgumentException("Path dan Node tidak boleh null");
+        }
+
+        int index = indexFor(path, buckets.length);
+        for (Entry current = buckets[index]; current != null; current = current.next) {
+            if (current.key.equals(path)) {
+                current.value = node;
+                return;
+            }
+        }
+
+        buckets[index] = new Entry(path, node, buckets[index]);
+        count++;
+
+        if ((double) count / buckets.length > 0.75) {
+            resize();
+        }
+    }
+
+    private void resize() {
+        Entry[] newBuckets = new Entry[buckets.length * 2];
+
+        for (Entry bucket : buckets) {
+            Entry current = bucket;
+            while (current != null) {
+                Entry next = current.next;
+                int index = indexFor(current.key, newBuckets.length);
+                current.next = newBuckets[index];
+                newBuckets[index] = current;
+                current = next;
+            }
+        }
+
+        buckets = newBuckets;
+    
     }
     
     public FsNode get(String path) {
