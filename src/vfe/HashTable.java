@@ -68,6 +68,17 @@ public class HashTable {
     }
     
     public FsNode get(String path) {
+        if (path == null) {
+            return null;
+        }
+
+        int index = indexFor(path, buckets.length);
+        for (Entry current = buckets[index]; current != null; current = current.next) {
+            if (current.key.equals(path)) {
+                return current.value;
+            }
+        }
+        
         return null;
     }
 
