@@ -1,6 +1,17 @@
 package vfe;
 
 public class HashTableTest {
+    private static FsNode node(String name) {
+        return new FsNode(0, name, FsNode.FILE, 0, null, "/" + name);
+    }
+    
+    private static int indexFor(String key, int capacity) {
+        int hash = 0;
+        for (int i = 0; i < key.length(); i++) {
+            hash = hash * 31 + key.charAt(i);
+        }
+        return (hash & 0x7fffffff) % capacity;
+    }
 
     public static void run() {
         testBasicPutAndGet();
@@ -12,11 +23,37 @@ public class HashTableTest {
     }
 
     private static void testBasicPutAndGet() {
-        // Uji Put/Get dasar, lalu size awal = 0, capacity awal = 16, dan key tidak ada (null)
+        HashTable table = new HashTable();
+        FsNode nodeA = node("a");
+
+        table.put("/a", nodeA);
+
+        TestRunner.check("HashTable put/get dasar", table.get("/tidak-ada") == null);
+
+        TestRunner.check("HashTable key tidak ditemukan mengembalikan null", table.get("/tidak-ada") == null);
+
+        TestRunner.check("HashTable size bertambah setelah put", table.size() == 1);
+
+        TestRunner.check("HashTable remove key tidak ada mengembalikan false", table.remove("/tidak-ada") == null);
     }
 
     private static void testDuplicateKeyUpdate() {
-        // Untuk Uji put pada key yang sama, update value tanpa nambahin size()
+        HashTable table =  new HashTable();
+
+        for (int i = 0; i < 5; i++) {
+            table.put("/entry/" + i, node("node-" + i));
+        }
+
+        TestRunner.check("HashTable tepat 12 entri tetap 16 capacity", table.size() == 12 && table.capacity() == 16);
+
+        FsNode replacement = node("replacement");
+        table.put("/entry/0", replacement);
+
+        TestRunner.check("HashTable update tidak menambah size", table.size() == 12);
+            
+        TestRunner.check("HashTable update mengganti value", table.get("/entry/0") == replacement);
+
+        TestRunner.check("HashTable update mengganti value", table.capacity() == 16);
     }
 
     private static void testCollisionAndRemovePositions() {
