@@ -17,6 +17,9 @@ public class TestRunner {
 
     public static void main(String[] args) {
         check("initialSetupCompiles", true);
+        
+        HashTableTest.run();
+
         System.out.println("Ringkasan: " + passed + " PASS, " + failed + " FAIL");
     }
 }
