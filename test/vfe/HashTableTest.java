@@ -178,10 +178,102 @@ public class HashTableTest {
     }
 
     private static void testEdgeCaseAndNullHandling() {
-        // Uji edge case, misal key null, key panjang, dan value null
+        HashTable table = new HashTable();
+
+        FsNode stringObjectNode = node("new-string-object");
+        table.put(new String("/a"), stringObjectNode);
+
+        TestRunner.check("HashTable String berbeda objek tetap sama",
+                table.get("/a") == stringObjectNode);
+
+        FsNode uppercaseNode = node("uppercase");
+        table.put("/A", uppercaseNode);
+
+        TestRunner.check("HashTable membedakan /A dan /a",
+                table.get("/A") == uppercaseNode
+                        && table.get("/a") == stringObjectNode);
+
+        FsNode emptyNode = node("empty");
+        table.put("", emptyNode);
+
+        TestRunner.check("HashTable mendukung string kosong",
+                table.get("") == emptyNode);
+
+        StringBuilder builder = new StringBuilder("/very-long/");
+        for (int i = 0; i < 10000; i++) {
+            builder.append((char) ('a' + (i % 26)));
+        }
+
+        String longKey = builder.toString();
+        FsNode longNode = node("very-long");
+        table.put(longKey, longNode);
+
+        TestRunner.check("HashTable mendukung string sangat panjang",
+                table.get(longKey) == longNode);
+
+        TestRunner.check("HashTable get/remove null mengembalikan null",
+                table.get(null) == null && table.remove(null) == null);
+
+        boolean putNullKeyRejected = false;
+        try {
+            table.put(null, node("null-key"));
+        } catch (IllegalArgumentException exception) {
+            putNullKeyRejected = true;
+        }
+
+        TestRunner.check("HashTable menolak put dengan key null",
+                putNullKeyRejected);
+
+        boolean putNullNodeRejected = false;
+        try {
+            table.put("/null-node", null);
+        } catch (IllegalArgumentException exception) {
+            putNullNodeRejected = true;
+        }
+
+        TestRunner.check("HashTable menolak put dengan node null",
+                putNullNodeRejected);
     }
 
     private static void testLargeScaleConsistency() {
-        // Uji konsistensi saat banyak data, misal 1000+ entry, pastiin tetap konsisten
+        HashTable table = new HashTable();
+        int total = 1000;
+
+        for (int i = 0; i < total; i++) {
+            table.put("/large/" + i, node("node-" + i));
+        }
+
+        TestRunner.check("HashTable large scale size benar",
+                table.size() == total);
+
+        boolean allKeysAvailable = true;
+        for (int i = 0; i < total; i++) {
+            if (table.get("/large/" + i) == null) {
+                allKeysAvailable = false;
+                break;
+            }
+        }
+
+        TestRunner.check("HashTable semua 1000 entry dapat ditemukan",
+                allKeysAvailable);
+
+        for (int i = 0; i < total; i += 2) {
+            TestRunner.check("HashTable remove large entry " + i,
+                    table.remove("/large/" + i) != null);
+        }
+
+        TestRunner.check("HashTable size setelah penghapusan separuh data",
+                table.size() == total / 2);
+
+        boolean remainingKeysAvailable = true;
+        for (int i = 1; i < total; i += 2) {
+            if (table.get("/large/" + i) == null) {
+                remainingKeysAvailable = false;
+                break;
+            }
+        }
+
+        TestRunner.check("HashTable key ganjil tetap tersedia",
+                remainingKeysAvailable);
     }
 }
