@@ -28,13 +28,17 @@ public class HashTableTest {
 
         table.put("/a", nodeA);
 
-        TestRunner.check("HashTable put/get dasar", table.get("/tidak-ada") == null);
+        TestRunner.check("HashTable put/get dasar", 
+            table.get("/tidak-ada") == null);
 
-        TestRunner.check("HashTable key tidak ditemukan mengembalikan null", table.get("/tidak-ada") == null);
+        TestRunner.check("HashTable key tidak ditemukan mengembalikan null", 
+            table.get("/tidak-ada") == null);
 
-        TestRunner.check("HashTable size bertambah setelah put", table.size() == 1);
+        TestRunner.check("HashTable size bertambah setelah put", 
+            table.size() == 1);
 
-        TestRunner.check("HashTable remove key tidak ada mengembalikan false", table.remove("/tidak-ada") == null);
+        TestRunner.check("HashTable remove key tidak ada mengembalikan false", 
+            table.remove("/tidak-ada") == null);
     }
 
     private static void testDuplicateKeyUpdate() {
@@ -44,24 +48,133 @@ public class HashTableTest {
             table.put("/entry/" + i, node("node-" + i));
         }
 
-        TestRunner.check("HashTable tepat 12 entri tetap 16 capacity", table.size() == 12 && table.capacity() == 16);
+        TestRunner.check("HashTable tepat 12 entry tetap 16 capacity", 
+            table.size() == 12 && table.capacity() == 16);
 
         FsNode replacement = node("replacement");
         table.put("/entry/0", replacement);
 
-        TestRunner.check("HashTable update tidak menambah size", table.size() == 12);
+        TestRunner.check("HashTable update tidak menambah size", 
+            table.size() == 12);
             
-        TestRunner.check("HashTable update mengganti value", table.get("/entry/0") == replacement);
+        TestRunner.check("HashTable update mengganti value", 
+            table.get("/entry/0") == replacement);
 
-        TestRunner.check("HashTable update mengganti value", table.capacity() == 16);
+        TestRunner.check("HashTable update mengganti value", 
+            table.capacity() == 16);
     }
 
     private static void testCollisionAndRemovePositions() {
-        // Menguji kapasitas 16 dan hapus node di kepala, tengah, dan ekor chainnya
+        HashTable table = new HashTable();
+        String[] keys = findCollisionKeys(16, 3);
+
+        FsNode[] nodes = new FsNode[3];
+
+        for (int i = 0; i < keys.length; i++) {
+            nodes[i] = node("collision-" + i);
+            table.put(keys[i], nodes[i]);
+        }
+
+        int bucketIndex = indexFor(keys[0], 16);
+        TestRunner.check("HashTable collision keys berada di bucket sama", 
+            indexFor(keys[1], 16) == bucketIndex && indexFor(keys[2], 16) == bucketIndex);
+    
+        // Karena setiap entry disisipkan di kepala, urutannya adalah key[2], key[1], lalu key[0]. Posisinya kepala, tengah, dan ekor.
+        TestRunner.check("HashTable remove node kepala",
+            table.remove(keys[2]) == nodes[2] && table.size() == 2);
+
+        TestRunner.check("HashTable remove node tengah",
+            table.remove(keys[1]) == nodes[1] && table.size() == 1);
+
+        TestRunner.check("HashTable remove node ekor",
+            table.remove(keys[0]) == nodes[0] && table.size() == 0);
+        
+        TestRunner.check("HashTable seluruh chain telah terhapus",
+            table.get(keys[0]) == null && table.get(keys[1]) == null && table.get(keys[2]) == null);
+    }
+
+    private static String[] findCollisionKeys(int capacity, int amount) {
+        String[] result = new String[amount];
+        int found = 0;
+        int targetBucket = -1;
+
+        for (int i = 0; i < 100000 && found < amount; i++) {
+            String candidate = "/collision-" + i;
+            int candidateBucket = indexFor(candidate, capacity);
+
+            if (targetBucket == -1) {
+                targetBucket = candidateBucket;
+                result[found++] = candidate;
+            } else if (candidateBucket == targetBucket) {
+                result[found++] = candidate;
+            }
+        }
+
+        if (found != amount) {
+            throw new AssertionError("Gagal menemukan " + amount
+                    + " collision keys pada capacity " + capacity);
+        }
+
+        return result;
     }
 
     private static void testResizeThresholdBoundary() {
-        // Uji resize saat count > 0.75 * capacity, lalu pastiin semua key masih bisa diakses
+        testResizeAt16();
+        testResizeAt32();
+    }
+
+    private static void testResizeAt16() {
+        HashTable table = new HashTable();
+
+        for (int i = 0; i < 12; i++) {
+            table.put("/threshold16/" + i, node("node-" + i));
+        }
+
+        TestRunner.check("HashTable entry ke-12 tidak resize",
+                table.size() == 12 && table.capacity() == 16);
+
+        table.put("/threshold16/12", node("node-12"));
+
+        TestRunner.check("HashTable entry ke-13 resize menjadi 32",
+                table.size() == 13 && table.capacity() == 32);
+
+        boolean allKeysAvailable = true;
+        for (int i = 0; i < 13; i++) {
+            if (table.get("/threshold16/" + i) == null) {
+                allKeysAvailable = false;
+                break;
+            }
+        }
+
+        TestRunner.check("HashTable semua key 13 entry tetap dapat diakses",
+                allKeysAvailable);
+    }
+
+    private static void testResizeAt32() {
+        HashTable table = new HashTable();
+
+        for (int i = 0; i < 24; i++) {
+            table.put("/threshold32/" + i, node("node-" + i));
+        }
+
+        TestRunner.check("HashTable entry ke-24 tidak resize dari 32",
+                table.size() == 24 && table.capacity() == 32);
+
+        table.put("/threshold32/24", node("node-24"));
+
+        TestRunner.check("HashTable entry ke-25 resize menjadi 64",
+                table.size() == 25 && table.capacity() == 64);
+
+        boolean allKeysAvailable = true;
+        for (int i = 0; i < 25; i++) {
+            if (table.get("/threshold32/" + i) == null) {
+                allKeysAvailable = false;
+                break;
+            }
+        }
+
+        TestRunner.check("HashTable semua key 25 entry tetap dapat diakses",
+                allKeysAvailable);
     }
 
     private static void testEdgeCaseAndNullHandling() {
@@ -69,6 +182,6 @@ public class HashTableTest {
     }
 
     private static void testLargeScaleConsistency() {
-        // Uji konsistensi saat banyak data, misal 1000+ entri, pastiin tetap konsisten
+        // Uji konsistensi saat banyak data, misal 1000+ entry, pastiin tetap konsisten
     }
 }
