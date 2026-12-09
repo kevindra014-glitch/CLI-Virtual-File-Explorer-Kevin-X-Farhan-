@@ -83,14 +83,36 @@ public class HashTable {
     }
 
     public FsNode remove(String path) {
+        if (path == null) {
+            return null;
+        }
+
+        int index = indexFor(path, buckets.length);
+        Entry previous = null;
+        Entry current = buckets[index];
+
+        while (current != null) {
+            if (current.key.equals(path)) {
+                if (previous == null) {
+                    buckets[index] = current.next;
+                } else {
+                    previous.next = current.next;
+                }
+                count--;
+                return current.value;
+            }
+            previous = current;
+            current = current.next;
+        }
+
         return null;
     }
 
     public int size() {
-        return 0;
+        return count;
     }
 
     public int capacity() {
-        return 16;
+        return buckets.length;
     }
 }
