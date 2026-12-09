@@ -29,7 +29,7 @@ public class HashTableTest {
         table.put("/a", nodeA);
 
         TestRunner.check("HashTable put/get dasar", 
-            table.get("/tidak-ada") == null);
+            table.get("/a") == nodeA);
 
         TestRunner.check("HashTable key tidak ditemukan mengembalikan null", 
             table.get("/tidak-ada") == null);
@@ -44,7 +44,7 @@ public class HashTableTest {
     private static void testDuplicateKeyUpdate() {
         HashTable table =  new HashTable();
 
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 12; i++) {
             table.put("/entry/" + i, node("node-" + i));
         }
 
@@ -60,7 +60,7 @@ public class HashTableTest {
         TestRunner.check("HashTable update mengganti value", 
             table.get("/entry/0") == replacement);
 
-        TestRunner.check("HashTable update mengganti value", 
+        TestRunner.check("HashTable update tidak memicu resize", 
             table.capacity() == 16);
     }
 
