@@ -140,14 +140,47 @@ public class Bst {
         return current;
     }
 
-    public void inorder(Visitor visitor) {
+   public void inorder(Visitor visitor) {
+        if (visitor == null) {
+            return;
+        }
+
+        inorderRec(root, visitor);
+    }
+
+    private void inorderRec(Node current, Visitor visitor) {
+        if (current == null) {
+            return;
+        }
+
+        inorderRec(current.left, visitor);
+        visitor.visit(current.data);
+        inorderRec(current.right, visitor);
     }
 
     public int height() {
-        return 0;
+        return heightRec(root);
+    }
+
+    private int heightRec(Node current) {
+        if (current == null) {
+            return 0;
+        }
+
+        return 1 + Math.max(
+                heightRec(current.left),
+                heightRec(current.right));
     }
 
     public int size() {
-        return 0;
+        return sizeRec(root);
+    }
+
+    private int sizeRec(Node current) {
+        if (current == null) {
+            return 0;
+        }
+
+        return 1 + sizeRec(current.left) + sizeRec(current.right);
     }
 }
