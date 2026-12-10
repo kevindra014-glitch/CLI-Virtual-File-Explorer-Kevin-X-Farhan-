@@ -177,3 +177,46 @@ public class BTree
         }
         return split(node);
     }
+
+    private Split split(Node node) {
+        int middle = order / 2;
+        Entry promoted = node.keys[middle];
+        Node right = new Node(order);
+        right.leaf = node.leaf;
+
+        int rightKeyCount = node.keyCount - middle - 1;
+        for (int i = 0; i < rightKeyCount; i++) {
+            right.keys[i] = node.keys[middle + 1 + i];
+            node.keys[middle + 1 + i] = null;
+        }
+        right.keyCount = rightKeyCount;
+
+        if (!node.leaf) {
+            for (int i = 0; i <= rightKeyCount; i++) {
+                right.children[i] = node.children[middle + 1 + i];
+                node.children[middle + 1 + i] = null;
+            }
+        }
+
+        node.keys[middle] = null;
+        node.keyCount = middle;
+        return new Split(promoted, right);
+    }
+
+    private Entry find(Entry target) {
+        Node node = root;
+        while (node != null) {
+            int index = 0;
+            while (index < node.keyCount
+                    && node.keys[index].compareTo(target) < 0) {
+                index++;
+            }
+
+            if (index < node.keyCount
+                    && node.keys[index].compareTo(target) == 0) {
+                return node.keys[index];
+            }
+            node = node.leaf ? null : node.children[index];
+        }
+        return null;
+    }
