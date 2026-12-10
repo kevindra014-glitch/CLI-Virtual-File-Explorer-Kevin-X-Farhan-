@@ -326,3 +326,49 @@ public class BTree
         }
         return true;
     }
+
+    @Override
+    public String toString() {
+        StringBuilder output = new StringBuilder();
+        List<Node> level = new ArrayList<Node>();
+        level.add(root);
+        int depth = 0;
+
+        while (!level.isEmpty()) {
+            if (depth > 0) {
+                output.append(System.lineSeparator());
+            }
+            output.append("Level ").append(depth).append(": ");
+
+            List<Node> next = new ArrayList<Node>();
+            for (int n = 0; n < level.size(); n++) {
+                if (n > 0) {
+                    output.append(" | ");
+                }
+                Node node = level.get(n);
+                output.append('[');
+                for (int i = 0; i < node.keyCount; i++) {
+                    if (i > 0) {
+                        output.append(", ");
+                    }
+                    Entry key = node.keys[i];
+                    output.append('(').append(key.size).append(", ")
+                            .append(key.id).append(')');
+                    if (key.deleted) {
+                        output.append('*');
+                    }
+                }
+                output.append(']');
+
+                if (!node.leaf) {
+                    for (int i = 0; i <= node.keyCount; i++) {
+                        next.add(node.children[i]);
+                    }
+                }
+            }
+            level = next;
+            depth++;
+        }
+        return output.toString();
+    }
+}
