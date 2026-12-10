@@ -58,7 +58,7 @@ public class Exp1Bst {
             if (tree.search(nameFor(value)) == null) {
                 throw new IllegalStateException("Node tidak ditemukan: " + nameFor(value));
             }
-            visitedTotal += tree.visitedLast;
+            visitedTotal += tree.visitedLast();
         }
 
         return (double) visitedTotal / N;

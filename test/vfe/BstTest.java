@@ -87,22 +87,22 @@ public class BstTest {
         TestRunner.check("BST search menemukan node yang benar",
                 found != null && found.name.equals("papa"));
         TestRunner.check("BST search mengunjungi tiga node",
-                tree.visitedLast == 3);
+                tree.visitedLast() == 3);
 
         FsNode missing = tree.search("zulu");
         TestRunner.check("BST search nama yang tidak ada mengembalikan null",
                 missing == null);
         TestRunner.check("BST counter search gagal tetap terhitung",
-                tree.visitedLast == 3);
+                tree.visitedLast() == 3);
 
         tree.search(null);
         TestRunner.check("BST search null mereset counter",
-                tree.visitedLast == 0);
+                tree.visitedLast() == 0);
 
         TestRunner.check("BST search root mengembalikan objek yang sama",
                 tree.search("mike") == mike);
         TestRunner.check("BST search root mengunjungi satu node",
-                tree.visitedLast == 1);
+                tree.visitedLast() == 1);
     }
 
     private static void testRemoveLeafAndSingleChild() {
@@ -216,7 +216,7 @@ public class BstTest {
         TestRunner.check("BST search node terakhir pada pohon miring",
                 last != null && last.name.equals(sortedKey(count - 1)));
         TestRunner.check("BST search mengunjungi 1000 node",
-                tree.visitedLast == count);
+                tree.visitedLast() == count);
 
         TestRunner.check("BST inorder pohon miring berisi semua node",
                 countNames(tree) == count);

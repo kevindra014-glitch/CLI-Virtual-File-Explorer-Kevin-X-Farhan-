@@ -12,7 +12,8 @@ public class Bst {
     }
 
     private Node root;
-    public int visitedLast;
+    private int visitedLast;
+    private int size;
 
     public boolean insert(FsNode node) {
         visitedLast = 0;
@@ -22,8 +23,9 @@ public class Bst {
         }
 
         if (root == null) {
-            visitedLast = 1;
             root = new Node(node);
+            size++;
+            visitedLast = 1;
             return true;
         }
 
@@ -40,15 +42,17 @@ public class Bst {
 
             if (cmp < 0) {
                 if (current.left == null) {
-                    visitedLast++;
                     current.left = new Node(node);
+                    size++;
+                    visitedLast++;
                     return true;
                 }
                 current = current.left;
             } else {
                 if (current.right == null) {
-                    visitedLast++;
                     current.right = new Node(node);
+                    size++;
+                    visitedLast++;
                     return true;
                 }
                 current = current.right;
@@ -84,13 +88,22 @@ public class Bst {
         return null;
     }
 
+    public int visitedLast() {
+        return visitedLast;
+    }
+
     public boolean remove(String name) {
-         if (name == null) {
+        if (name == null) {
             return false;
         }
 
         boolean[] removed = {false};
         root = removeRec(root, name, removed);
+
+        if (removed[0]) {
+            size--;
+        }
+
         return removed[0];
     }
 
@@ -136,11 +149,11 @@ public class Bst {
             return current.right;
         }
 
-    current.left = removeMin(current.left);
+        current.left = removeMin(current.left);
         return current;
     }
 
-   public void inorder(Visitor visitor) {
+    public void inorder(Visitor visitor) {
         if (visitor == null) {
             return;
         }
@@ -173,14 +186,6 @@ public class Bst {
     }
 
     public int size() {
-        return sizeRec(root);
-    }
-
-    private int sizeRec(Node current) {
-        if (current == null) {
-            return 0;
-        }
-
-        return 1 + sizeRec(current.left) + sizeRec(current.right);
+        return size;
     }
 }
