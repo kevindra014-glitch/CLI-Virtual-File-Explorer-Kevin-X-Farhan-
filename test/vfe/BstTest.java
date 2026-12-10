@@ -196,5 +196,53 @@ public class BstTest {
     }
 
     private static void testSortedSkewedTreeHeightAndStability() {
+        Bst tree = new Bst();
+        final int count = 1000;
+
+        boolean allInserted = true;
+        for (int i = 0; i < count; i++) {
+            if (!tree.insert(node(sortedKey(i)))) {
+                allInserted = false;
+                break;
+            }
+        }
+
+        TestRunner.check("BST insert 1000 nama terurut",
+                allInserted && tree.size() == count);
+        TestRunner.check("BST height pohon miring 1000 node",
+                tree.height() == count);
+
+        FsNode last = tree.search(sortedKey(count - 1));
+        TestRunner.check("BST search node terakhir pada pohon miring",
+                last != null && last.name.equals(sortedKey(count - 1)));
+        TestRunner.check("BST search mengunjungi 1000 node",
+                tree.visitedLast == count);
+
+        TestRunner.check("BST inorder pohon miring berisi semua node",
+                countNames(tree) == count);
+    }
+
+    private static int countNames(Bst tree) {
+        final int[] count = {0};
+
+        tree.inorder(new Visitor() {
+            @Override
+            public void visit(FsNode node) {
+                count[0]++;
+            }
+        });
+
+        return count[0];
+    }
+
+    private static String sortedKey(int value) {
+        String number = Integer.toString(value);
+        StringBuilder key = new StringBuilder("node-");
+
+        for (int i = number.length(); i < 4; i++) {
+            key.append('0');
+        }
+
+        return key.append(number).toString();
     }
 }
