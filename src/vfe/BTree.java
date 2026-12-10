@@ -220,3 +220,109 @@ public class BTree
         }
         return null;
     }
+
+    private void rangeSearch(
+            Node node,
+            Entry lower,
+            Entry upper,
+            Entry subtreeLower,
+            Entry subtreeUpper,
+            List<Integer> result) {
+        if (node == null
+                || (subtreeUpper != null && subtreeUpper.compareTo(lower) <= 0)
+                || (subtreeLower != null && subtreeLower.compareTo(upper) >= 0)) {
+            return;
+        }
+
+        visitedLast++;
+        for (int i = 0; i < node.keyCount; i++) {
+            if (!node.leaf) {
+                Entry childLower = i == 0 ? subtreeLower : node.keys[i - 1];
+                rangeSearch(node.children[i], lower, upper, childLower,
+                        node.keys[i], result);
+            }
+
+            Entry key = node.keys[i];
+            if (key.compareTo(lower) >= 0
+                    && key.compareTo(upper) <= 0
+                    && !key.deleted) {
+                result.add(key.id);
+            }
+        }
+
+        if (!node.leaf) {
+            Entry childLower = node.keys[node.keyCount - 1];
+            rangeSearch(node.children[node.keyCount], lower, upper,
+                    childLower, subtreeUpper, result);
+        }
+    }
+
+    private boolean validateNode(
+            Node node,
+            boolean isRoot,
+            Entry lower,
+            Entry upper,
+            int depth,
+            int[] leafDepth,
+            int[] counts) {
+        if (node == null || node.keyCount < 0 || node.keyCount > order - 1) {
+            return false;
+        }
+        if (isRoot) {
+            if (!node.leaf && node.keyCount == 0) {
+                return false;
+            }
+        } else if (node.keyCount < (order + 1) / 2 - 1) {
+            return false;
+        }
+
+        for (int i = 0; i < node.keyCount; i++) {
+            Entry key = node.keys[i];
+            if (key == null
+                    || (i > 0 && node.keys[i - 1].compareTo(key) >= 0)
+                    || (lower != null && key.compareTo(lower) <= 0)
+                    || (upper != null && key.compareTo(upper) >= 0)) {
+                return false;
+            }
+            counts[0]++;
+            if (!key.deleted) {
+                counts[1]++;
+            }
+        }
+
+        for (int i = node.keyCount; i < node.keys.length; i++) {
+            if (node.keys[i] != null) {
+                return false;
+            }
+        }
+
+        if (node.leaf) {
+            for (Node child : node.children) {
+                if (child != null) {
+                    return false;
+                }
+            }
+            if (leafDepth[0] == -1) {
+                leafDepth[0] = depth;
+            }
+            return leafDepth[0] == depth;
+        }
+
+        for (int i = 0; i <= node.keyCount; i++) {
+            if (node.children[i] == null) {
+                return false;
+            }
+            Entry childLower = i == 0 ? lower : node.keys[i - 1];
+            Entry childUpper = i == node.keyCount ? upper : node.keys[i];
+            if (!validateNode(node.children[i], false, childLower,
+                    childUpper, depth + 1, leafDepth, counts)) {
+                return false;
+            }
+        }
+        for (int i = node.keyCount + 1; i < node.children.length; i++) {
+            if (node.children[i] != null) {
+                return false;
+            }
+        }
+        return true;
+    }
