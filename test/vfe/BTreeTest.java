@@ -553,6 +553,66 @@ public class BTreeTest {
     }
 
     private static void testCrossOrderConsistencyAndVisitedMetric() { 
+        int count = 1000;
+        int[] insertionOrder = new int[count];
+        for (int i = 0; i < count; i++) {
+            insertionOrder[i] = i;
+        }
 
+        long state = 42L;
+        for (int i = count - 1; i > 0; i--) {
+            state = nextRandomState(state);
+            int swapIndex = nextRandomInt(state, i + 1);
+            int temp = insertionOrder[i];
+            insertionOrder[i] = insertionOrder[swapIndex];
+            insertionOrder[swapIndex] = temp;
+        }
+
+        BTree tree3 = new BTree(3);
+        BTree tree16 = new BTree(16);
+        BTree tree128 = new BTree(128);
+
+        for (int key : insertionOrder) {
+            tree3.insert(key, key + 1);
+            tree16.insert(key, key + 1);
+            tree128.insert(key, key + 1);
+        }
+
+        int[] wide3 = tree3.rangeSearch(0L, count - 1L);
+        int visited3 = tree3.visitedLast();
+        int[] wide16 = tree16.rangeSearch(0L, count - 1L);
+        int visited16 = tree16.visitedLast();
+        int[] wide128 = tree128.rangeSearch(0L, count - 1L);
+        int visited128 = tree128.visitedLast();
+
+        check("wide results match across orders",
+                arrayEquals(wide3, wide16) && arrayEquals(wide16, wide128),
+                "identical arrays",
+                "order3=" + wide3.length + ", order16=" + wide16.length
+                        + ", order128=" + wide128.length);
+
+        check("visited count decreases as order increases",
+                visited128 < visited16 && visited16 < visited3,
+                "order128 < order16 < order3",
+                visited128 + " < " + visited16 + " < " + visited3);
+
+        int[] narrow3 = tree3.rangeSearch(490L, 510L);
+        int narrowVisited3 = tree3.visitedLast();
+        int[] repeatedNarrow3 = tree3.rangeSearch(490L, 510L);
+
+        check("narrow results match across orders",
+                arrayEquals(narrow3, tree16.rangeSearch(490L, 510L))
+                        && arrayEquals(narrow3, tree128.rangeSearch(490L, 510L)),
+                "identical arrays", arrayToString(narrow3));
+
+        check("repeated range query has stable result and metric",
+                arrayEquals(narrow3, repeatedNarrow3)
+                        && narrowVisited3 == tree3.visitedLast()
+                        && tree3.visitedLast() == tree3.visitedLast,
+                "same results and visited metric",
+                "first=" + arrayToString(narrow3)
+                        + ", second=" + arrayToString(repeatedNarrow3)
+                        + ", firstVisited=" + narrowVisited3
+                        + ", lastVisited=" + tree3.visitedLast());
     }
 }
