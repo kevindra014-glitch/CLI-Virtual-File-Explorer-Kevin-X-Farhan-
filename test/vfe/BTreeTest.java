@@ -607,8 +607,7 @@ public class BTreeTest {
 
         check("repeated range query has stable result and metric",
                 arrayEquals(narrow3, repeatedNarrow3)
-                        && narrowVisited3 == tree3.visitedLast()
-                        && tree3.visitedLast() == tree3.visitedLast,
+                        && narrowVisited3 == tree3.visitedLast(),
                 "same results and visited metric",
                 "first=" + arrayToString(narrow3)
                         + ", second=" + arrayToString(repeatedNarrow3)

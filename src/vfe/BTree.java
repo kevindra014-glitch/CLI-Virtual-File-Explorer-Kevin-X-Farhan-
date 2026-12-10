@@ -5,7 +5,7 @@ public class BTree
     private final int order;
     private Node root;
     private int liveSize;
-    public int visitedLast;
+    private int visitedLast;
 
     private static final class Entry implements Comparable<Entry> {
         final long size;
