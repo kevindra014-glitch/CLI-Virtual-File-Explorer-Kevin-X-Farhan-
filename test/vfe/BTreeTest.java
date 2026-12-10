@@ -67,6 +67,73 @@ public class BTreeTest {
                 return state * 1664525L + 1013904223L;
         }
 
+    private static int nextRandomInt(long state, int bound) {
+        if (bound <= 0) {
+            throw new IllegalArgumentException("bound harus lebih besar dari 0");
+        }
+        return (int) ((state & 0x7fffffffffffffffL) % bound);
+    }
+
+    private static int[] modelRange(
+            long[] sizes,
+            int[] ids,
+            boolean[] deleted,
+            int count,
+            long min,
+            long max) {
+        if (min > max) {
+            return new int[0];
+        }
+
+        int resultCount = 0;
+        for (int i = 0; i < count; i++) {
+            if (!deleted[i] && sizes[i] >= min && sizes[i] <= max) {
+                resultCount++;
+            }
+        }
+
+        long[] resultSizes = new long[resultCount];
+        int[] resultIds = new int[resultCount];
+        int outputIndex = 0;
+
+        for (int i = 0; i < count; i++) {
+            if (!deleted[i] && sizes[i] >= min && sizes[i] <= max) {
+                resultSizes[outputIndex] = sizes[i];
+                resultIds[outputIndex] = ids[i];
+                outputIndex++;
+            }
+        }
+
+        for (int i = 1; i < resultCount; i++) {
+            long currentSize = resultSizes[i];
+            int currentId = resultIds[i];
+            int j = i - 1;
+
+            while (j >= 0
+                    && (resultSizes[j] > currentSize
+                    || (resultSizes[j] == currentSize && resultIds[j] > currentId))) {
+                resultSizes[j + 1] = resultSizes[j];
+                resultIds[j + 1] = resultIds[j];
+                j--;
+            }
+
+            resultSizes[j + 1] = currentSize;
+            resultIds[j + 1] = currentId;
+        }
+
+        return resultIds;
+    }
+
+    private static int countLive(boolean[] deleted, int count) {
+        int liveCount = 0;
+        for (int i = 0; i < count; i++) {
+            if (!deleted[i]) {
+                liveCount++;
+            }
+        }
+        return liveCount;
+    }
+
     private static boolean expectIllegalArgument(Runnable action) {
         try {
             action.run();
