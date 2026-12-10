@@ -136,9 +136,63 @@ public class BstTest {
     }
 
     private static void testRemoveTwoChildrenAndSuccessorWithRightChild() {
+    Bst tree = new Bst();
+        tree.insert(node("mike"));
+        tree.insert(node("golf"));
+        tree.insert(node("tango"));
+
+        FsNode papa = node("papa");
+        FsNode romeo = node("romeo");
+        tree.insert(papa);
+        tree.insert(romeo);
+
+        TestRunner.check("BST remove node dengan dua anak berhasil",
+                tree.remove("mike"));
+        TestRunner.check("BST successor menggantikan node yang dihapus",
+                tree.search("papa") == papa);
+        TestRunner.check("BST anak kanan successor tetap ada",
+                tree.search("romeo") == romeo);
+        TestRunner.check("BST nama lama tidak ditemukan",
+                tree.search("mike") == null);
+        TestRunner.check("BST inorder benar setelah remove dua anak",
+                "golf,papa,romeo,tango".equals(inorderNames(tree)));
+        TestRunner.check("BST size benar setelah remove dua anak",
+                tree.size() == 4);
     }
 
     private static void testRemoveRootEdgeCases() {
+        Bst emptyTree = new Bst();
+        TestRunner.check("BST remove dari pohon kosong",
+                !emptyTree.remove("root"));
+        TestRunner.check("BST pohon kosong memiliki height 0",
+                emptyTree.height() == 0);
+
+        Bst singleNodeTree = new Bst();
+        singleNodeTree.insert(node("root"));
+        TestRunner.check("BST remove root tunggal",
+                singleNodeTree.remove("root"));
+        TestRunner.check("BST kosong setelah root tunggal dihapus",
+                singleNodeTree.size() == 0 && singleNodeTree.height() == 0);
+
+        Bst leftChildTree = new Bst();
+        FsNode leftChild = node("alpha");
+        leftChildTree.insert(node("bravo"));
+        leftChildTree.insert(leftChild);
+        TestRunner.check("BST remove root dengan anak kiri",
+                leftChildTree.remove("bravo"));
+        TestRunner.check("BST anak kiri menjadi root",
+                leftChildTree.search("alpha") == leftChild
+                        && leftChildTree.size() == 1);
+
+        Bst rightChildTree = new Bst();
+        FsNode rightChild = node("charlie");
+        rightChildTree.insert(node("bravo"));
+        rightChildTree.insert(rightChild);
+        TestRunner.check("BST remove root dengan anak kanan",
+                rightChildTree.remove("bravo"));
+        TestRunner.check("BST anak kanan menjadi root",
+                rightChildTree.search("charlie") == rightChild
+                        && rightChildTree.size() == 1);
     }
 
     private static void testSortedSkewedTreeHeightAndStability() {
