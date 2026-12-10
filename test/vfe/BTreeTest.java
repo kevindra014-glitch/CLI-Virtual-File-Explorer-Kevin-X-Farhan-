@@ -294,13 +294,88 @@ public class BTreeTest {
     }
 
     private static void testRangeSearchIntBufferDoubling() { 
-        
+        BTree tree = new BTree(16);
+        for (int i = 1; i <= 1000; i++) {
+            tree.insert(100L, i);
+        }
+
+        int[] resultSizes = {0, 1, 2, 15, 16, 17, 31, 32, 33, 1000};
+        for (int expectedLength : resultSizes) {
+            int[] ids = expectedLength == 0
+                    ? tree.rangeSearch(101L, 200L)
+                    : tree.rangeSearch(100L, 100L);
+
+            boolean contentsCorrect = ids.length == expectedLength;
+            for (int i = 0; contentsCorrect && i < ids.length; i++) {
+                contentsCorrect = ids[i] == i + 1;
+            }
+
+            check("IntBuffer result length " + expectedLength,
+                    contentsCorrect,
+                    "IDs 1.." + expectedLength + " in order",
+                    arrayToString(ids));
+        }
     }
 
     private static void testLazyDeleteBehavior() { 
-        
+        BTree tree = new BTree(3);
+        for (int i = 1; i <= 7; i++) {
+            tree.insert(i * 10L, i);
+        }
 
+        boolean deleted = tree.markDeleted(40L, 4);
+        check("lazy delete internal key succeeds",
+                deleted && tree.size() == 6,
+                "deleted=true and size=6",
+                "deleted=" + deleted + ", size=" + tree.size());
+
+        check("deleted key is marked in toString",
+                tree.toString().contains("(40, 4)*"),
+                "toString contains (40, 4)*", tree.toString());
+
+        int[] liveIds = tree.rangeSearch(10L, 70L);
+        check("range excludes deleted key and retains other entries",
+                arrayEquals(liveIds, new int[] {1, 2, 3, 5, 6, 7}),
+                "[1, 2, 3, 5, 6, 7]", arrayToString(liveIds));
+
+        int sizeBeforeRepeatedDelete = tree.size();
+        boolean deletedAgain = tree.markDeleted(40L, 4);
+        check("repeated lazy delete returns false",
+                !deletedAgain && tree.size() == sizeBeforeRepeatedDelete,
+                "false and unchanged size",
+                "deleted=" + deletedAgain + ", size=" + tree.size());
+
+        check("lazy delete rejects wrong ID",
+                !tree.markDeleted(40L, 999),
+                "false", "result=" + tree.markDeleted(40L, 999));
+
+        check("lazy delete rejects wrong size",
+                !tree.markDeleted(999L, 4),
+                "false", "result=" + tree.markDeleted(999L, 4));
+
+        boolean reinsertionRejected = expectIllegalArgument(() -> tree.insert(40L, 4));
+        check("deleted key cannot be reinserted",
+                reinsertionRejected,
+                "IllegalArgumentException", Boolean.toString(reinsertionRejected));
+
+        for (int i = 1; i <= 7; i++) {
+            if (i != 4) {
+                tree.markDeleted(i * 10L, i);
+            }
+        }
+
+        int[] emptyLiveRange = tree.rangeSearch(0L, 1000L);
+        check("all entries deleted leaves no live range results",
+                tree.size() == 0 && emptyLiveRange.length == 0 && tree.validate(),
+                "size=0, no results, valid",
+                "size=" + tree.size() + ", results=" + arrayToString(emptyLiveRange)
+                        + ", valid=" + tree.validate());
+
+        check("lazy-deleted structure still visits multiple nodes",
+                tree.visitedLast() > 1,
+                "visitedLast>1", "visitedLast=" + tree.visitedLast());
     }
+
     private static void testDuplicateKeyRejection() { 
 
     }
