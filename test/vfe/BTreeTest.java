@@ -20,17 +20,7 @@ public class BTreeTest {
         testRandomizedBruteForceModel();
         testCrossOrderConsistencyAndVisitedMetric();
 
-        int total = passed + failed;
         System.out.println("Ringkasan: " + passed + " PASS, " + failed + " FAIL");
-    }
-
-    private static void runTest(String name, Runnable test) {
-        try {
-            test.run();
-        } catch (Exception e) {
-            System.out.println("[FAIL] " + name + " -> Unexpected exception: " + e);
-            failed++;
-}
     }
 
     private static void check(
@@ -155,15 +145,5 @@ public class BTreeTest {
 
     private static void testCrossOrderConsistencyAndVisitedMetric() { 
 
-    }
-
-    private static void check(String testName, boolean condition, String message) {
-        if (condition) {
-            System.out.println("[PASS] " + testName);
-            passed++;
-        } else {
-            System.out.println("[FAIL] " + testName + " -> " + message);
-            failed++;
-        }
     }
 }
