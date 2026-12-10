@@ -360,17 +360,17 @@ public class BTreeTest {
                 "visitedLast=" + tree.visitedLast());
     }
 
-    private static void testRangeSearchIntBufferDoubling() { 
+    private static void testRangeSearchIntBufferDoubling() {
         BTree tree = new BTree(16);
         for (int i = 1; i <= 1000; i++) {
-            tree.insert(100L, i);
+            tree.insert(i, i);
         }
 
         int[] resultSizes = {0, 1, 2, 15, 16, 17, 31, 32, 33, 1000};
         for (int expectedLength : resultSizes) {
             int[] ids = expectedLength == 0
-                    ? tree.rangeSearch(101L, 200L)
-                    : tree.rangeSearch(100L, 100L);
+                    ? tree.rangeSearch(1001L, 2000L)
+                    : tree.rangeSearch(1L, expectedLength);
 
             boolean contentsCorrect = ids.length == expectedLength;
             for (int i = 0; contentsCorrect && i < ids.length; i++) {
