@@ -85,7 +85,59 @@ public class Bst {
     }
 
     public boolean remove(String name) {
-        return false;
+         if (name == null) {
+            return false;
+        }
+
+        boolean[] removed = {false};
+        root = removeRec(root, name, removed);
+        return removed[0];
+    }
+
+    private Node removeRec(Node current, String name, boolean[] removed) {
+        if (current == null) {
+            return null;
+        }
+
+        int cmp = name.compareTo(current.data.name);
+
+        if (cmp < 0) {
+            current.left = removeRec(current.left, name, removed);
+        } else if (cmp > 0) {
+            current.right = removeRec(current.right, name, removed);
+        } else {
+            removed[0] = true;
+
+            if (current.left == null) {
+                return current.right;
+            }
+
+            if (current.right == null) {
+                return current.left;
+            }
+
+            Node minimum = findMin(current.right);
+            current.data = minimum.data;
+            current.right = removeMin(current.right);
+        }
+
+        return current;
+    }
+
+    private Node findMin(Node current) {
+        while (current.left != null) {
+            current = current.left;
+        }
+        return current;
+    }
+
+    private Node removeMin(Node current) {
+        if (current.left == null) {
+            return current.right;
+        }
+
+    current.left = removeMin(current.left);
+        return current;
     }
 
     public void inorder(Visitor visitor) {
