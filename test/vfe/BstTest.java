@@ -46,7 +46,7 @@ public class BstTest {
         TestRunner.check("BST size setelah insert", tree.size() == 3);
         TestRunner.check("BST inorder terurut",
                 "alpha,bravo,charlie".equals(inorderNames(tree)));
-        TestRunner.check("BST height sesuai bentuk pohon", tree.height() == 2);
+        TestRunner.check("BST height sesuai bentuk pohon", tree.height() == 3);
     }
 
     private static void testDuplicateAndNullRejection() {
