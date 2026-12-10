@@ -377,11 +377,112 @@ public class BTreeTest {
     }
 
     private static void testDuplicateKeyRejection() { 
+        BTree tree = new BTree(3);
+        tree.insert(250L, 10);
 
+        boolean duplicateRejected = expectIllegalArgument(() -> tree.insert(250L, 10));
+        check("duplicate composite key rejected",
+                duplicateRejected && tree.size() == 1 && tree.validate(),
+                "rejected, size=1, valid",
+                "rejected=" + duplicateRejected
+                        + ", size=" + tree.size()
+                        + ", valid=" + tree.validate());
+
+        tree.insert(250L, 11);
+        check("same size with different ID accepted",
+                tree.size() == 2 && tree.validate(),
+                "size=2 and valid",
+                "size=" + tree.size() + ", valid=" + tree.validate());
     }
 
     private static void testRandomizedBruteForceModel() { 
+        int[] orders = {3, 16, 128};
+        int steps = 2000;
 
+        for (int order : orders) {
+            BTree tree = new BTree(order);
+            long[] modelSizes = new long[steps];
+            int[] modelIds = new int[steps];
+            boolean[] modelDeleted = new boolean[steps];
+            int modelCount = 0;
+            long state = 1234567L + order;
+            boolean modelMatches = true;
+            String failure = "none";
+
+            for (int step = 0; step < steps; step++) {
+                state = nextRandomState(state);
+                int operation = nextRandomInt(state, 100);
+
+                if (operation < 60 && modelCount < steps) {
+                    state = nextRandomState(state);
+                    long size = nextRandomInt(state, 50);
+                    int id = step + 1;
+
+                    tree.insert(size, id);
+                    modelSizes[modelCount] = size;
+                    modelIds[modelCount] = id;
+                    modelDeleted[modelCount] = false;
+                    modelCount++;
+                } else if (operation < 85 && modelCount > 0) {
+                    state = nextRandomState(state);
+                    int index = nextRandomInt(state, modelCount);
+                    boolean expected = !modelDeleted[index];
+                    boolean actual = tree.markDeleted(
+                            modelSizes[index], modelIds[index]);
+
+                    if (expected) {
+                        modelDeleted[index] = true;
+                    }
+
+                    if (actual != expected) {
+                        modelMatches = false;
+                        failure = "delete mismatch at step " + step
+                                + ", expected=" + expected + ", actual=" + actual;
+                        break;
+                    }
+                } else {
+                    state = nextRandomState(state);
+                    long min = nextRandomInt(state, 50);
+                    state = nextRandomState(state);
+                    long max = nextRandomInt(state, 50);
+
+                    if (step % 5 == 0 && min <= max) {
+                        long temp = min;
+                        min = max;
+                        max = temp;
+                    }
+
+                    int[] expected = modelRange(
+                            modelSizes, modelIds, modelDeleted, modelCount, min, max);
+                    int[] actual = tree.rangeSearch(min, max);
+
+                    if (!arrayEquals(expected, actual)) {
+                        modelMatches = false;
+                        failure = "range mismatch at step " + step
+                                + " for [" + min + ", " + max + "]"
+                                + ", expected=" + arrayToString(expected)
+                                + ", actual=" + arrayToString(actual);
+                        break;
+                    }
+                }
+
+                int expectedLiveSize = countLive(modelDeleted, modelCount);
+                if (tree.size() != expectedLiveSize || !tree.validate()) {
+                    modelMatches = false;
+                    failure = "state mismatch at step " + step
+                            + ", expected size=" + expectedLiveSize
+                            + ", actual size=" + tree.size()
+                            + ", valid=" + tree.validate();
+                    break;
+                }
+            }
+
+            check("order " + order + " randomized model, seed "
+                            + (1234567L + order),
+                    modelMatches,
+                    "all operations match model and validate",
+                    failure);
+        }
     }
 
     private static void testCrossOrderConsistencyAndVisitedMetric() { 
