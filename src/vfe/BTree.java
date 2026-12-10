@@ -108,14 +108,10 @@ public class BTree
 
         Entry lower = new Entry(minSize, Integer.MIN_VALUE);
         Entry upper = new Entry(maxSize, Integer.MAX_VALUE);
-        List<Integer> ids = new ArrayList<Integer>();
+        IntBuffer ids = new IntBuffer();
         rangeSearch(root, lower, upper, null, null, ids);
 
-        int[] result = new int[ids.size()];
-        for (int i = 0; i < ids.size(); i++) {
-            result[i] = ids.get(i);
-        }
-        return result;
+        return ids.toArray();
     }
 
     public int height() {
@@ -227,7 +223,7 @@ public class BTree
             Entry upper,
             Entry subtreeLower,
             Entry subtreeUpper,
-            List<Integer> result) {
+            IntBuffer result) {
         if (node == null
                 || (subtreeUpper != null && subtreeUpper.compareTo(lower) <= 0)
                 || (subtreeLower != null && subtreeLower.compareTo(upper) >= 0)) {
@@ -330,22 +326,39 @@ public class BTree
     @Override
     public String toString() {
         StringBuilder output = new StringBuilder();
-        List<Node> level = new ArrayList<Node>();
-        level.add(root);
+        if (root == null) {
+            return "";
+        }
+        Node[] level = new Node[] { root };
+        int levelCount = 1;
         int depth = 0;
 
-        while (!level.isEmpty()) {
+        while (levelCount > 0) {
             if (depth > 0) {
                 output.append(System.lineSeparator());
             }
             output.append("Level ").append(depth).append(": ");
 
-            List<Node> next = new ArrayList<Node>();
-            for (int n = 0; n < level.size(); n++) {
+            int nextCap = 0;
+            for (int n = 0; n < levelCount; n++) {
+                Node node = level[n];
+                if (node != null && !node.leaf) {
+                    nextCap += node.keyCount + 1;
+                }
+            }
+
+            Node[] next = nextCap > 0 ? new Node[nextCap] : new Node[0];
+            int nextCount = 0;
+
+            for (int n = 0; n < levelCount; n++) {
                 if (n > 0) {
                     output.append(" | ");
                 }
-                Node node = level.get(n);
+                Node node = level[n];
+                if (node == null) {
+                    output.append("null");
+                    continue;
+                }
                 output.append('[');
                 for (int i = 0; i < node.keyCount; i++) {
                     if (i > 0) {
@@ -362,11 +375,12 @@ public class BTree
 
                 if (!node.leaf) {
                     for (int i = 0; i <= node.keyCount; i++) {
-                        next.add(node.children[i]);
+                        next[nextCount++] = node.children[i];
                     }
                 }
             }
             level = next;
+            levelCount = nextCount;
             depth++;
         }
         return output.toString();
