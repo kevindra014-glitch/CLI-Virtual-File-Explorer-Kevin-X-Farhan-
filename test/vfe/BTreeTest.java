@@ -112,11 +112,57 @@ public class BTreeTest {
     }
 
     private static void testOrder3TraceAndCascadeSplit() { 
+        BTree tree = new BTree(3);
+        tree.insert(10L, 1);
+        tree.insert(20L, 2);
 
+        check("order 3 has no split before third key",
+                tree.height() == 1, "height=1", "height=" + tree.height());
+
+        tree.insert(30L, 3);
+        String expectedTrace = "Level 0: [(20, 2)]"
+                + System.lineSeparator()
+                + "Level 1: [(10, 1)] | [(30, 3)]";
+
+        check("order 3 first split height",
+                tree.height() == 2, "height=2", "height=" + tree.height());
+        check("order 3 first split structure",
+                expectedTrace.equals(tree.toString()),
+                expectedTrace, tree.toString());
+
+        tree.insert(40L, 4);
+        tree.insert(50L, 5);
+        tree.insert(60L, 6);
+        tree.insert(70L, 7);
+
+        check("order 3 cascading split height",
+                tree.height() == 3, "height=3", "height=" + tree.height());
+        check("order 3 cascading split validates",
+                tree.validate(), "true", Boolean.toString(tree.validate()));
     }
 
     private static void testNodeCapacityThresholdAcrossOrders() { 
+        int[] orders = {3, 4, 5, 6, 7, 16, 128};
 
+        for (int order : orders) {
+            BTree tree = new BTree(order);
+
+            for (int i = 0; i < order - 1; i++) {
+                tree.insert(i, i);
+            }
+
+            check("order " + order + " before split",
+                    tree.height() == 1 && tree.validate(),
+                    "height=1 and valid",
+                    "height=" + tree.height() + ", valid=" + tree.validate());
+
+            tree.insert(order - 1L, order - 1);
+
+            check("order " + order + " splits at key " + order,
+                    tree.height() == 2 && tree.validate(),
+                    "height=2 and valid",
+                    "height=" + tree.height() + ", valid=" + tree.validate());
+        }
     }
 
     private static void testBulkInsertAscendingDescendingRandom() { 
