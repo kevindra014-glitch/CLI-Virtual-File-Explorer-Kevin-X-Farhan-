@@ -46,6 +46,30 @@ public class BTree
         }
     }
 
+    private static final class IntBuffer {
+        private int[] data = new int[16];
+        private int size = 0;
+
+        void add(int value) {
+            if (size == data.length) {
+                int[] next = new int[data.length * 2];
+                for (int i = 0; i < size; i++) {
+                    next[i] = data[i];
+                }
+                data = next;
+            }
+            data[size++] = value;
+        }
+
+        int[] toArray() {
+            int[] result = new int[size];
+            for (int i = 0; i < size; i++) {
+                result[i] = data[i];
+            }
+            return result;
+        }
+    }
+
     public BTree(int order) {
         if (order < 3) {
             throw new IllegalArgumentException("B-tree order must be at least 3");
