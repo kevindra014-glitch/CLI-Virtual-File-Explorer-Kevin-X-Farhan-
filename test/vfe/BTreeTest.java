@@ -51,6 +51,22 @@ public class BTreeTest {
     return result.append(']').toString();
 }
 
+    private static boolean arrayEquals(int[] first, int[] second) {
+                if (first.length != second.length) {
+                        return false;
+                }
+                for (int i = 0; i < first.length; i++) {
+                        if (first[i] != second[i]) {
+                                return false;
+                        }
+                }
+                return true;
+        }
+
+        private static long nextRandomState(long state) {
+                return state * 1664525L + 1013904223L;
+        }
+
     private static boolean expectIllegalArgument(Runnable action) {
         try {
             action.run();
@@ -166,15 +182,119 @@ public class BTreeTest {
     }
 
     private static void testBulkInsertAscendingDescendingRandom() { 
+        int[] orders = {3, 4, 16, 128};
+        int count = 500;
 
+        for (int order : orders) {
+            BTree ascending = new BTree(order);
+            boolean ascendingValid = true;
+            for (int i = 0; i < count; i++) {
+                ascending.insert(i, i + 1);
+                if (!ascending.validate()) {
+                    ascendingValid = false;
+                    break;
+                }
+            }
+
+            check("order " + order + " ascending inserts validate",
+                    ascendingValid && ascending.size() == count,
+                    "valid after every insert and size=500",
+                    "valid=" + ascendingValid + ", size=" + ascending.size());
+
+            BTree descending = new BTree(order);
+            boolean descendingValid = true;
+            for (int i = count - 1; i >= 0; i--) {
+                descending.insert(i, i + 1);
+                if (!descending.validate()) {
+                    descendingValid = false;
+                    break;
+                }
+            }
+
+            check("order " + order + " descending inserts validate",
+                    descendingValid && descending.size() == count,
+                    "valid after every insert and size=500",
+                    "valid=" + descendingValid + ", size=" + descending.size());
+
+            BTree random = new BTree(order);
+            long state = 42L;
+            boolean randomValid = true;
+            for (int i = 0; i < count; i++) {
+                state = nextRandomState(state);
+                long size = (state & 0x7fffffffffffffffL) % 10000;
+                random.insert(size, i + 1);
+                if (!random.validate()) {
+                    randomValid = false;
+                    break;
+                }
+            }
+
+            check("order " + order + " randomized inserts validate",
+                    randomValid && random.size() == count,
+                    "valid after every insert and size=500",
+                    "valid=" + randomValid + ", size=" + random.size());
+        }
     }
 
     private static void testRangeSearchEdgeCases() { 
+        BTree empty = new BTree(3);
+        int[] emptyResult = empty.rangeSearch(0L, 100L);
 
+        check("empty tree range result",
+                emptyResult.length == 0,
+                "length=0", "length=" + emptyResult.length);
+        check("empty tree visits root",
+                empty.visitedLast() == 1,
+                "visitedLast=1", "visitedLast=" + empty.visitedLast());
+
+        BTree tree = new BTree(3);
+        long[] sizes = {100L, 200L, 300L, 400L, 500L};
+        for (int i = 0; i < sizes.length; i++) {
+            tree.insert(sizes[i], i + 1);
+        }
+
+        int[] reversed = tree.rangeSearch(500L, 100L);
+        check("reversed range is empty",
+                reversed.length == 0 && tree.visitedLast() == 0,
+                "length=0 and visitedLast=0",
+                "length=" + reversed.length + ", visitedLast=" + tree.visitedLast());
+
+        check("range below all data is empty",
+                tree.rangeSearch(0L, 50L).length == 0,
+                "length=0", "length=" + tree.rangeSearch(0L, 50L).length);
+
+        check("range above all data is empty",
+                tree.rangeSearch(600L, 700L).length == 0,
+                "length=0", "length=" + tree.rangeSearch(600L, 700L).length);
+
+        check("range in gap is empty",
+                tree.rangeSearch(201L, 299L).length == 0,
+                "length=0", "length=" + tree.rangeSearch(201L, 299L).length);
+
+        check("single-point range finds internal key",
+                arrayEquals(tree.rangeSearch(200L, 200L), new int[] {2}),
+                "[2]", arrayToString(tree.rangeSearch(200L, 200L)));
+
+        check("single-point range finds leaf key",
+                arrayEquals(tree.rangeSearch(100L, 100L), new int[] {1}),
+                "[1]", arrayToString(tree.rangeSearch(100L, 100L)));
+
+        check("single-point range misses absent key",
+                tree.rangeSearch(250L, 250L).length == 0,
+                "length=0", "length=" + tree.rangeSearch(250L, 250L).length);
+
+        tree.rangeSearch(0L, 1000L);
+        int wideVisited = tree.visitedLast();
+        tree.rangeSearch(100L, 100L);
+
+        check("narrow range prunes some nodes",
+                tree.visitedLast() < wideVisited,
+                "visited fewer nodes than wide range (" + wideVisited + ")",
+                "visitedLast=" + tree.visitedLast());
     }
 
     private static void testRangeSearchIntBufferDoubling() { 
-
+        
     }
 
     private static void testLazyDeleteBehavior() { 
