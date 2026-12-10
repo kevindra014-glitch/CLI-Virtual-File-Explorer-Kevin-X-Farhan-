@@ -19,6 +19,7 @@ public class TestRunner {
         check("initialSetupCompiles", true);
         
         HashTableTest.run();
+        BstTest.run();
         BTreeTest.run();
 
         System.out.println("Ringkasan: " + passed + " PASS, " + failed + " FAIL");
