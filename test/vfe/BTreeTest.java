@@ -8,37 +8,99 @@ public class BTreeTest {
         passed = 0;
         failed = 0;
 
-        testConstructorValidation();
-        testInsertAndSplitOrder3();
-        testBulkInsertAndInvariantValidation();
-        testDuplicateSizeDifferentIds();
-        testRangeSearchInclusiveAndPruning();
-        testSoftDeleteAndRangeExclusion();
-        testDuplicateKeyThrowsException();
+        testConstructorAndEmptyState();
+        testBoundarySizesAndExtremeIds();
+        testOrder3TraceAndCascadeSplit();
+        testNodeCapacityThresholdAcrossOrders();
+        testBulkInsertAscendingDescendingRandom();
+        testRangeSearchEdgeCases();
+        testRangeSearchIntBufferDoubling();
+        testLazyDeleteBehavior();
+        testDuplicateKeyRejection();
+        testRandomizedBruteForceModel();
+        testCrossOrderConsistencyAndVisitedMetric();
 
+        int total = passed + failed;
         System.out.println("Ringkasan: " + passed + " PASS, " + failed + " FAIL");
-        }
+    }
 
-    private static void testConstructorValidation() {
-        }
+    private static void runTest(String name, Runnable test) {
+        try {
+            test.run();
+        } catch (Exception e) {
+            System.out.println("[FAIL] " + name + " -> Unexpected exception: " + e);
+            failed++;
+}
+    }
 
-    private static void testInsertAndSplitOrder3() {
+    private static void check(
+            String name,
+            boolean condition,
+            String expected,
+            String actual) {
+        if (condition) {
+            System.out.println("[PASS] " + name);
+            passed++;
+        } else {
+            System.out.println("[FAIL] " + name
+                    + " | expected: " + expected
+                    + " | actual: " + actual);
+            failed++;
         }
+    }
 
-    private static void testBulkInsertAndInvariantValidation() {
+    private static boolean expectIllegalArgument(Runnable action) {
+        try {
+            action.run();
+            return false;
+        } catch (IllegalArgumentException expected) {
+            return true;
         }
+    }
 
-    private static void testDuplicateSizeDifferentIds() {
-        }
+    private static void testConstructorAndEmptyState() { 
 
-    private static void testRangeSearchInclusiveAndPruning() {
-        }
+    }
 
-    private static void testSoftDeleteAndRangeExclusion() {
-        }
+    private static void testBoundarySizesAndExtremeIds() { 
 
-    private static void testDuplicateKeyThrowsException() {
-        }
+    }
+
+    private static void testOrder3TraceAndCascadeSplit() { 
+
+    }
+
+    private static void testNodeCapacityThresholdAcrossOrders() { 
+
+    }
+
+    private static void testBulkInsertAscendingDescendingRandom() { 
+
+    }
+
+    private static void testRangeSearchEdgeCases() { 
+
+    }
+
+    private static void testRangeSearchIntBufferDoubling() { 
+
+    }
+
+    private static void testLazyDeleteBehavior() { 
+        
+
+    }
+    private static void testDuplicateKeyRejection() { 
+
+    }
+
+    private static void testRandomizedBruteForceModel() { 
+
+    }
+
+    private static void testCrossOrderConsistencyAndVisitedMetric() { 
+
+    }
 
     private static void check(String testName, boolean condition, String message) {
         if (condition) {
