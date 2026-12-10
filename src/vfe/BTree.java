@@ -131,26 +131,49 @@ public class BTree
         return height;
     }
 
-    public BTree(int order) {
-        this.order = order;
+    public boolean validate() {
+        if (root == null) {
+            return false;
+        }
+
+        int[] counts = new int[2]; // semua entri, entri hidup
+        int[] leafDepth = new int[] { -1 };
+        if (!validateNode(root, true, null, null, 0, leafDepth, counts)) {
+            return false;
+        }
+        return counts[1] == liveSize;
     }
 
-    public void insert(long size, int id) {
-    }
+    private Split insert(Node node, Entry entry) {
+        int index = 0;
+        while (index < node.keyCount
+                && node.keys[index].compareTo(entry) < 0) {
+            index++;
+        }
 
-    public void markDeleted(long size, int id) {
-    }
+        if (node.leaf) {
+            for (int i = node.keyCount; i > index; i--) {
+                node.keys[i] = node.keys[i - 1];
+            }
+            node.keys[index] = entry;
+            node.keyCount++;
+        } else {
+            Split childSplit = insert(node.children[index], entry);
+            if (childSplit != null) {
+                for (int i = node.keyCount; i > index; i--) {
+                    node.keys[i] = node.keys[i - 1];
+                }
+                for (int i = node.keyCount + 1; i > index + 1; i--) {
+                    node.children[i] = node.children[i - 1];
+                }
+                node.keys[index] = childSplit.promoted;
+                node.children[index + 1] = childSplit.right;
+                node.keyCount++;
+            }
+        }
 
-    public int[] rangeSearch(long minSize, long maxSize) {
-        visitedLast = 0;
-        return new int[0];
+        if (node.keyCount < order) {
+            return null;
+        }
+        return split(node);
     }
-
-    public int visitedLast() {
-        return visitedLast;
-    }
-
-    public int height() {
-        return 0;
-    }
-}
