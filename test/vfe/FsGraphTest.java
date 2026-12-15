@@ -64,6 +64,74 @@ public class FsGraphTest {
     }
     
     private static void testAddNodeAndEdgeValidation() {
+        FsGraph graph = new FsGraph();
+
+        boolean negativeIdRejected = expectIllegalArgument(
+                () -> graph.addNode(-1));
+        check("addNode menolak ID negatif",
+                negativeIdRejected,
+                "IllegalArgumentException",
+                Boolean.toString(negativeIdRejected));
+
+        graph.addNode(0);
+        graph.addNode(1);
+        graph.addNode(1);
+        graph.addEdge(0, 1, FsGraph.CONTAIN);
+
+        check("addNode menerima ID 0 dan ID duplikat idempoten",
+                lines("0", "  1").equals(render(graph, 0, false).joined()),
+                lines("0", "  1"),
+                render(graph, 0, false).joined());
+
+        for (int invalidType : new int[] {0, 3}) {
+            boolean rejected = expectIllegalArgument(
+                    () -> graph.addEdge(0, 1, invalidType));
+            check("addEdge menolak type " + invalidType,
+                    rejected,
+                    "IllegalArgumentException",
+                    Boolean.toString(rejected));
+        }
+
+        boolean missingFromRejected = expectIllegalArgument(
+                () -> graph.addEdge(9, 1, FsGraph.CONTAIN));
+        check("addEdge menolak fromId yang belum terdaftar",
+                missingFromRejected,
+                "IllegalArgumentException",
+                Boolean.toString(missingFromRejected));
+
+        boolean missingToRejected = expectIllegalArgument(
+                () -> graph.addEdge(0, 9, FsGraph.CONTAIN));
+        check("addEdge menolak toId yang belum terdaftar",
+                missingToRejected,
+                "IllegalArgumentException",
+                Boolean.toString(missingToRejected));
+
+        graph.addEdge(0, 1, FsGraph.CONTAIN);
+        check("addEdge duplikat tidak menggandakan cabang",
+                lines("0", "  1").equals(render(graph, 0, false).joined()),
+                lines("0", "  1"),
+                render(graph, 0, false).joined());
+
+        graph.addEdge(0, 1, FsGraph.SYMLINK);
+        check("pasangan node sama dengan type berbeda diizinkan",
+                lines("0", "  -> 1", "  1")
+                        .equals(render(graph, 0, false).joined()),
+                lines("0", "  -> 1", "  1"),
+                render(graph, 0, false).joined());
+
+        boolean missingStartRejected = expectIllegalArgument(
+                () -> graph.tree(999, false, new RecordingPrinter()));
+        check("tree menolak startId yang tidak terdaftar",
+                missingStartRejected,
+                "IllegalArgumentException",
+                Boolean.toString(missingStartRejected));
+
+        boolean nullPrinterRejected = expectIllegalArgument(
+                () -> graph.tree(1, false, null));
+        check("tree menolak Printer null",
+                nullPrinterRejected,
+                "IllegalArgumentException",
+                Boolean.toString(nullPrinterRejected));
     }
 
     private static void testBasicTreeHierarchyAndLifoOrder() {
