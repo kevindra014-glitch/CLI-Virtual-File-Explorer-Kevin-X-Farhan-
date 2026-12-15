@@ -21,6 +21,7 @@ public class TestRunner {
         HashTableTest.run();
         BstTest.run();
         BTreeTest.run();
+        FsGraphTest.run();
 
         System.out.println("Ringkasan: " + passed + " PASS, " + failed + " FAIL");
     }
