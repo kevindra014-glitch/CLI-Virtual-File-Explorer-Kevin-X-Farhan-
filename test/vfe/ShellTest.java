@@ -25,7 +25,7 @@ public class ShellTest {
         runTest("unknown command and malformed arguments",
                 ShellTest::testUnknownCommandAndMalformedArguments);
 
-    int total = passed + failed;
+        int total = passed + failed;
         if (total == 0) {
             System.out.println("[FAIL] No test checks executed");
             failed++;
@@ -74,6 +74,19 @@ public class ShellTest {
                 String.valueOf(actual));
     }
 
+    private static void assertNotContains(
+            String label,
+            String actual,
+            String unexpectedSub) {
+        String normalizedActual = normalizeNewlines(actual);
+        String normalizedUnexpected = normalizeNewlines(unexpectedSub);
+
+        check(label,
+                !normalizedActual.contains(normalizedUnexpected),
+                "output does not contain: " + normalizedUnexpected,
+                String.valueOf(actual));
+    }
+
     private static void assertStartsWithError(String label, String actual) {
         String normalized = actual == null ? "" : actual.trim();
 
@@ -83,8 +96,31 @@ public class ShellTest {
                 String.valueOf(actual));
     }
 
+    private static void assertBefore(
+            String label,
+            String actual,
+            String first,
+            String second) {
+        int firstIndex = actual == null ? -1 : actual.indexOf(first);
+        int secondIndex = actual == null ? -1 : actual.indexOf(second);
+
+        check(label,
+                firstIndex >= 0 && secondIndex >= 0 && firstIndex < secondIndex,
+                first + " appears before " + second,
+                String.valueOf(actual));
+    }
+
     private static String normalizeNewlines(String text) {
-        return text == null ? "" : text.replace("\r\n", "\n").replace('\r', '\n');
+        return text == null
+                ? ""
+                : text.replace("\r\n", "\n").replace('\r', '\n');
+    }
+
+    private static void assertConsistent(String label, Shell shell) {
+        check(label,
+                shell.checkConsistency(),
+                "checkConsistency() returns true",
+                Boolean.toString(shell.checkConsistency()));
     }
 
     private static void testInitialStateAndEmptyRoot() {
