@@ -135,9 +135,56 @@ public class FsGraphTest {
     }
 
     private static void testBasicTreeHierarchyAndLifoOrder() {
+        FsGraph graph = graphWithNodes(1, 2, 3, 4);
+        graph.addEdge(1, 2, FsGraph.CONTAIN);
+        graph.addEdge(1, 3, FsGraph.CONTAIN);
+        graph.addEdge(2, 4, FsGraph.CONTAIN);
+
+        String expected = lines("1", "  3", "  2", "    4");
+        String actual = render(graph, 1, false).joined();
+
+        check("tree hierarchy mengikuti urutan LIFO dan indentasi",
+                expected.equals(actual), expected, actual);
+
+        expected = lines("4");
+        actual = render(graph, 4, false).joined();
+        check("tree pada leaf hanya mencetak node leaf",
+                expected.equals(actual), expected, actual);
     }
 
     private static void testSymlinkWithoutAndWithFollowLinks() {
+        FsGraph graph = graphWithNodes(1, 2, 3, 4);
+        graph.addEdge(1, 2, FsGraph.CONTAIN);
+        graph.addEdge(2, 3, FsGraph.CONTAIN);
+        graph.addEdge(1, 4, FsGraph.CONTAIN);
+        graph.addEdge(4, 2, FsGraph.SYMLINK);
+
+        String expectedWithoutFollow = lines(
+                "1",
+                "  4",
+                "    -> 2",
+                "  2",
+                "    3");
+        String actualWithoutFollow = render(graph, 1, false).joined();
+
+        check("followLinks false tidak menelusuri target melalui symlink",
+                expectedWithoutFollow.equals(actualWithoutFollow),
+                expectedWithoutFollow,
+                actualWithoutFollow);
+
+        String expectedWithFollow = lines(
+                "1",
+                "  4",
+                "    -> 2",
+                "        3",
+                "  2",
+                "    3");
+        String actualWithFollow = render(graph, 1, true).joined();
+
+        check("followLinks true menelusuri target dengan indentasi implementasi",
+                expectedWithFollow.equals(actualWithFollow),
+                expectedWithFollow,
+                actualWithFollow);
     }
 
     private static void testCycleDetectionActivePathVsSharedSubtree() {
