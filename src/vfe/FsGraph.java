@@ -163,8 +163,39 @@ public class FsGraph {
     }
 
     public void removeContainEdge(int parentId, int childId) {
+        Vertex parent = findVertex(parentId);
+        if (parent == null) {
+            return;
+        }
+
+        Edge previous = null;
+        Edge current = parent.edges;
+
+        while (current != null) {
+            if (current.targetId == childId && current.type == CONTAIN) {
+                if (previous == null) {
+                    parent.edges = current.next;
+                } else {
+                    previous.next = current.next;
+                }
+                return;
+            }
+
+            previous = current;
+            current = current.next;
+        }
     }
 
     public void tree(int startId, boolean followLinks, Printer printer) {
+        if (printer == null) {
+            throw new IllegalArgumentException("Printer tidak boleh null");
+        }
+
+        Vertex start = findVertex(startId);
+        if (start == null) {
+            throw new IllegalArgumentException("Node awal tidak ditemukan: " + startId);
+        }
+
+        renderNode(start, "", new PathNode(start.id, null), followLinks, printer);
     }
 }
