@@ -111,12 +111,55 @@ public class FsGraph {
     private Vertex vertices;
 
     public void addNode(int id) {
+        if (id < 0) {
+            throw new IllegalArgumentException("ID node tidak boleh negatif");
+        }
+        
+        if (findVertex(id) == null) {
+            vertices = new Vertex(id, vertices);
+        }
     }
 
     public void addEdge(int fromId, int toId, int type) {
+        if (type != CONTAIN && type != SYMLINK) {
+            throw new IllegalArgumentException("Jenis edge tidak valid: " + type);
+        }
+
+        Vertex from = findVertex(fromId);
+        Vertex to = findVertex(toId);
+
+        if (from == null || to == null) {
+            throw new IllegalArgumentException("Node sumber dan target harus sudah ada");
+        }
+
+        for (Edge edge = from.edges; edge != null; edge = edge.next) {
+            if (edge.targetId == toId && edge.type == type) {
+                return;
+            }
+        }
+
+        from.edges = new Edge(toId, type, from.edges);
     }
 
     public void removeEdgesTo(int targetId) {
+        for (Vertex vertex = vertices; vertex != null; vertex = vertex.next) {
+            Edge previous = null;
+            Edge current = vertex.edges;
+
+            while (current != null) {
+                if (current.targetId == targetId) {
+                    if (previous == null) {
+                        vertex.edges = current.next;
+                    } else {
+                        previous.next = current.next;
+                    }
+                    current = (previous == null) ? vertex.edges : previous.next;
+                } else {
+                    previous = current;
+                    current = current.next;
+                }
+            }
+        }
     }
 
     public void removeContainEdge(int parentId, int childId) {
