@@ -188,9 +188,106 @@ public class FsGraphTest {
     }
 
     private static void testCycleDetectionActivePathVsSharedSubtree() {
+        FsGraph symlinkCycle = graphWithNodes(1, 2);
+        symlinkCycle.addEdge(1, 2, FsGraph.CONTAIN);
+        symlinkCycle.addEdge(2, 1, FsGraph.SYMLINK);
+
+        String expectedSymlinkCycle = lines(
+                "1",
+                "  2",
+                "    -> 1 (cycle)");
+        String actualSymlinkCycle = render(symlinkCycle, 1, true).joined();
+
+        check("mendeteksi siklus symlink di jalur aktif",
+                expectedSymlinkCycle.equals(actualSymlinkCycle),
+                expectedSymlinkCycle,
+                actualSymlinkCycle);
+
+        FsGraph containCycle = graphWithNodes(1, 2);
+        containCycle.addEdge(1, 2, FsGraph.CONTAIN);
+        containCycle.addEdge(2, 1, FsGraph.CONTAIN);
+
+        String expectedContainCycle = lines(
+                "1",
+                "  2",
+                "    1 (cycle)");
+        String actualContainCycle = render(containCycle, 1, false).joined();
+
+        check("mendeteksi siklus CONTAIN di jalur aktif",
+                expectedContainCycle.equals(actualContainCycle),
+                expectedContainCycle,
+                actualContainCycle);
+
+        FsGraph diamond = graphWithNodes(1, 2, 3);
+        diamond.addEdge(1, 2, FsGraph.CONTAIN);
+        diamond.addEdge(1, 3, FsGraph.SYMLINK);
+        diamond.addEdge(2, 3, FsGraph.SYMLINK);
+
+        String expectedDiamond = lines(
+                "1",
+                "  -> 3",
+                "  2",
+                "    -> 3");
+        String actualDiamond = render(diamond, 1, true).joined();
+
+        check("shared target pada diamond bukan cycle",
+                expectedDiamond.equals(actualDiamond)
+                        && !actualDiamond.contains("(cycle)"),
+                expectedDiamond + " tanpa label cycle",
+                actualDiamond);
     }
 
     private static void testRemoveContainEdgeAndRemoveEdgesTo() {
+        FsGraph graph = graphWithNodes(1, 2, 3);
+        graph.addEdge(1, 2, FsGraph.CONTAIN);
+        graph.addEdge(1, 2, FsGraph.SYMLINK);
+
+        graph.removeContainEdge(1, 2);
+
+        String expected = lines("1", "  -> 2");
+        String actual = render(graph, 1, false).joined();
+        check("removeContainEdge hanya menghapus edge CONTAIN",
+                expected.equals(actual), expected, actual);
+
+        graph.removeContainEdge(999, 2);
+        graph.removeContainEdge(1, 999);
+        actual = render(graph, 1, false).joined();
+
+        check("removeContainEdge aman untuk parent atau child tidak ada",
+                expected.equals(actual), expected, actual);
+
+        FsGraph removeTargetGraph = graphWithNodes(1, 2, 3, 4, 5);
+
+        removeTargetGraph.addEdge(1, 4, FsGraph.CONTAIN);
+        removeTargetGraph.addEdge(1, 5, FsGraph.CONTAIN);
+        removeTargetGraph.addEdge(1, 4, FsGraph.SYMLINK);
+
+        removeTargetGraph.addEdge(2, 4, FsGraph.SYMLINK);
+        removeTargetGraph.addEdge(2, 5, FsGraph.CONTAIN);
+        removeTargetGraph.addEdge(3, 4, FsGraph.SYMLINK);
+
+        removeTargetGraph.removeEdgesTo(4);
+
+        String expectedFrom1 = lines("1", "  5");
+        String actualFrom1 = render(removeTargetGraph, 1, false).joined();
+        check("removeEdgesTo menghapus target dari head, tengah, dan tail",
+                expectedFrom1.equals(actualFrom1),
+                expectedFrom1,
+                actualFrom1);
+
+        String expectedFrom2 = lines("2", "  5");
+        String actualFrom2 = render(removeTargetGraph, 2, false).joined();
+        check("removeEdgesTo mempertahankan edge lain dari sumber yang sama",
+                expectedFrom2.equals(actualFrom2),
+                expectedFrom2,
+                actualFrom2);
+
+        String expectedFrom3 = lines("3");
+        String actualFrom3 = render(removeTargetGraph, 3, false).joined();
+        check("removeEdgesTo menghapus edge target pada sumber lain",
+                expectedFrom3.equals(actualFrom3),
+                expectedFrom3,
+                actualFrom3);
     }
     
     private static FsGraph graphWithNodes(int... ids) {
