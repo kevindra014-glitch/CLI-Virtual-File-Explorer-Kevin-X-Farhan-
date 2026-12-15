@@ -78,4 +78,64 @@ public class FsGraphTest {
     private static void testRemoveContainEdgeAndRemoveEdgesTo() {
     }
     
+    private static FsGraph graphWithNodes(int... ids) {
+        FsGraph graph = new FsGraph();
+        for (int id : ids) {
+            graph.addNode(id);
+        }
+        return graph;
+    }
+
+    private static RecordingPrinter render(
+            FsGraph graph,
+            int startId,
+            boolean followLinks) {
+        RecordingPrinter printer = new RecordingPrinter();
+        graph.tree(startId, followLinks, printer);
+        return printer;
+    }
+
+    private static String lines(String... values) {
+        StringBuilder output = new StringBuilder();
+
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) {
+                output.append(System.lineSeparator());
+            }
+            output.append(values[i]);
+        }
+
+        return output.toString();
+    }
+
+    private static class RecordingPrinter implements Printer {
+        private String[] lines = new String[4];
+        private int count;
+
+        @Override
+        public void print(String line) {
+            if (count == lines.length) {
+                String[] expanded = new String[lines.length * 2];
+                for (int i = 0; i < lines.length; i++) {
+                    expanded[i] = lines[i];
+                }
+                lines = expanded;
+            }
+
+            lines[count++] = line;
+        }
+
+        private String joined() {
+            StringBuilder output = new StringBuilder();
+
+            for (int i = 0; i < count; i++) {
+                if (i > 0) {
+                    output.append(System.lineSeparator());
+                }
+                output.append(lines[i]);
+            }
+
+            return output.toString();
+        }
+    }
 }
