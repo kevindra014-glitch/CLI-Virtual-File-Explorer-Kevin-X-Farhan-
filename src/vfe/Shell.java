@@ -130,4 +130,81 @@ public class Shell {
 
         return true;
     }
+
+    private boolean checkFolderConsistency(
+            FsNode folder,
+            int[] liveNodeCount,
+            boolean[] seenIds) {
+        if (folder.type != FsNode.FOLDER || folder.children == null) {
+            return false;
+        }
+
+        int[] directChildCount = {0};
+        boolean[] valid = {true};
+
+        folder.children.inorder(new Visitor() {
+            @Override
+            public void visit(FsNode child) {
+                directChildCount[0]++;
+
+                if (child == null
+                        || child.deleted
+                        || child.id < 0
+                        || child.id >= nodesById.length
+                        || nodesById[child.id] != child
+                        || seenIds[child.id]
+                        || child.parent != folder
+                        || pathTable.get(child.fullPath) != child
+                        || !expectedPath(folder, child).equals(child.fullPath)) {
+                    valid[0] = false;
+                    return;
+                }
+
+                seenIds[child.id] = true;
+                liveNodeCount[0]++;
+
+                if (!graphHasDirectEdge(folder.id, child.id)) {
+                    valid[0] = false;
+                    return;
+                }
+
+                if (child.type == FsNode.FOLDER) {
+                    if (!checkFolderConsistency(child, liveNodeCount, seenIds)) {
+                        valid[0] = false;
+                    }
+                } else if (child.type == FsNode.FILE) {
+                    if (child.size < 0L) {
+                        valid[0] = false;
+                    }
+                } else if (child.type == FsNode.LINK) {
+                    FsNode target = pathTable.get(child.targetPath);
+                    if (target != null && !graphHasDirectEdge(child.id, target.id)) {
+                        valid[0] = false;
+                    }
+                } else {
+                    valid[0] = false;
+                }
+            }
+        });
+
+        return valid[0] && folder.children.size() == directChildCount[0];
+    }
+
+    private boolean graphHasDirectEdge(int fromId, int toId) {
+        LineCollector collector = new LineCollector();
+
+        try {
+            graph.tree(fromId, false, collector);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+
+        String expectedContainLine = "  " + toId;
+        String expectedLinkLine = "  -> " + toId;
+
+        return collector.contains(expectedContainLine)
+                || collector.contains(expectedLinkLine)
+                || collector.contains(expectedContainLine + " (cycle)")
+                || collector.contains(expectedLinkLine + " (cycle)");
+    }
 }
