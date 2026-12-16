@@ -530,4 +530,134 @@ public class Shell {
         unregisterNode(target);
         return "";
     }
+
+    private void registerNode(FsNode node) {
+        if (node == null
+                || node.parent == null
+                || node.parent.type != FsNode.FOLDER
+                || node.parent.deleted
+                || node.id <= 0
+                || node.id >= nextNodeId
+                || node.type < FsNode.FILE
+                || node.type > FsNode.LINK
+                || node.fullPath == null
+                || pathTable.get(node.fullPath) != null
+                || findNodeById(node.id) != null
+                || node.parent.children.search(node.name) != null) {
+            throw new IllegalStateException("node tidak valid untuk diregistrasikan");
+        }
+
+        if (node.type == FsNode.FILE && node.size < 0L) {
+            throw new IllegalArgumentException("ukuran file tidak boleh negatif");
+        }
+
+        if (!node.parent.children.insert(node)) {
+            throw new IllegalStateException(
+                    "gagal memasukkan node ke indeks direktori");
+        }
+
+        ensureNodeCapacity(node.id);
+        nodesById[node.id] = node;
+        pathTable.put(node.fullPath, node);
+        graph.addNode(node.id);
+        graph.addEdge(node.parent.id, node.id, FsGraph.CONTAIN);
+
+        if (node.type == FsNode.FILE) {
+            sizeIndex.insert(node.size, node.id);
+        } else if (node.type == FsNode.LINK) {
+            graph.addEdge(node.id, node.targetId, FsGraph.SYMLINK);
+        }
+    }
+
+    private void unregisterNode(FsNode node) {
+        FsNode parent = node.parent;
+
+        if (node == null
+                || parent == null
+                || parent.type != FsNode.FOLDER
+                || parent.children.search(node.name) != node
+                || pathTable.get(node.fullPath) != node
+                || node.deleted) {
+            throw new IllegalStateException("node tidak valid untuk dihapus");
+        }
+
+        if (node.type == FsNode.FILE
+                && !hasSizeIndexEntry(node.size, node.id)) {
+            throw new IllegalStateException(
+                    "file tidak ditemukan pada indeks ukuran");
+        }
+
+        if (!parent.children.remove(node.name)) {
+            throw new IllegalStateException(
+                    "gagal menghapus node dari indeks direktori");
+        }
+
+        pathTable.remove(node.fullPath);
+
+        if (node.type == FsNode.FILE
+                && !sizeIndex.markDeleted(node.size, node.id)) {
+            throw new IllegalStateException(
+                    "gagal menandai file terhapus pada indeks ukuran");
+        }
+
+        graph.removeContainEdge(parent.id, node.id);
+
+        if (node.type == FsNode.LINK) {
+            graph.removeOutgoingEdges(node.id);
+        }
+
+        node.deleted = true;
+    }
+
+    private boolean hasSizeIndexEntry(long size, int id) {
+        int[] ids = sizeIndex.rangeSearch(size, size);
+        for (int indexedId : ids) {
+            if (indexedId == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private FsNode createNode(
+            String name,
+            int type,
+            long size,
+            FsNode parent) {
+        if (nextNodeId == Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(
+                    "ID node sudah mencapai batas maksimum");
+        }
+
+        int id = nextNodeId++;
+        String path = parent == root
+                ? "/" + name
+                : parent.fullPath + "/" + name;
+
+        return new FsNode(id, name, type, size, parent, path);
+    }
+
+    private void ensureNodeCapacity(int id) {
+        if (id < nodesById.length) {
+            return;
+        }
+
+        int newCapacity = nodesById.length;
+        while (newCapacity <= id) {
+            newCapacity *= 2;
+        }
+
+        FsNode[] expanded = new FsNode[newCapacity];
+        for (int i = 0; i < nodesById.length; i++) {
+            expanded[i] = nodesById[i];
+        }
+        nodesById = expanded;
+    }
+
+    private FsNode findNodeById(int id) {
+        if (id < 0 || id >= nodesById.length) {
+            return null;
+        }
+        return nodesById[id];
+    }
 }
