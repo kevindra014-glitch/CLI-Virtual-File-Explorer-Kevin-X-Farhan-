@@ -1,6 +1,8 @@
 package vfe;
 
 public class Shell {
+    private static final int DEFAULT_BTREE_ORDER = 16;
+
     private final HashTable pathTable;
     private final BTree sizeIndex;
     private final FsGraph graph;
@@ -10,8 +12,12 @@ public class Shell {
     private int nextNodeId;
 
     public Shell() {
+        this(DEFAULT_BTREE_ORDER);
+    }
+
+    public Shell(int bTreeOrder) {
         pathTable = new HashTable();
-        sizeIndex = new BTree(16);
+        sizeIndex = new BTree(bTreeOrder);
         graph = new FsGraph();
         nodesById = new FsNode[16];
 
@@ -20,7 +26,7 @@ public class Shell {
         nextNodeId = 1;
 
         pathTable.put(root.fullPath, root);
-        nodesById[0] = root;
+        nodesById[root.id] = root;
         graph.addNode(root.id);
     }
 
@@ -63,6 +69,9 @@ public class Shell {
                     return cmdFind(args);
                 case "rm":
                     return cmdRm(args);
+                case "exit":
+                    requireArgumentCount(args, 0, "exit");
+                    return "";
                 default:
                     throw new IllegalArgumentException(
                             "perintah tidak dikenal: " + tokens[0]);
@@ -78,13 +87,14 @@ public class Shell {
                 || nodesById[0] != root
                 || pathTable.get("/") != root
                 || root.parent != null
-                || root.type != FsNode.FOLDER) {
+                || root.type != FsNode.FOLDER
+                || root.deleted) {
             return false;
         }
 
         int[] liveNodeCount = {1};
         boolean[] seenIds = new boolean[nodesById.length];
-        seenIds[0] = true;
+        seenIds[root.id] = true;
 
         if (!checkFolderConsistency(root, liveNodeCount, seenIds)) {
             return false;
@@ -111,12 +121,37 @@ public class Shell {
             }
 
             seenIndexedIds[id] = true;
+
+            boolean foundAtExpectedSize = false;
+            int[] sameSizeIds = sizeIndex.rangeSearch(node.size, node.size);
+            for (int sameSizeId : sameSizeIds) {
+                if (sameSizeId == id) {
+                    foundAtExpectedSize = true;
+                    break;
+                }
+            }
+
+            if (!foundAtExpectedSize) {
+                return false;
+            }
         }
 
         int liveFileCount = 0;
         for (int id = 0; id < nodesById.length; id++) {
             FsNode node = nodesById[id];
-            if (node != null && !node.deleted && node.type == FsNode.FILE) {
+
+            if (node == null) {
+                continue;
+            }
+
+            if (node.deleted) {
+                if (pathTable.get(node.fullPath) == node) {
+                    return false;
+                }
+                continue;
+            }
+
+            if (node.type == FsNode.FILE) {
                 liveFileCount++;
                 if (!seenIndexedIds[id]) {
                     return false;
@@ -124,11 +159,8 @@ public class Shell {
             }
         }
 
-        if (indexedIds.length != liveFileCount || sizeIndex.size() != liveFileCount) {
-            return false;
-        }
-
-        return true;
+        return indexedIds.length == liveFileCount
+                && sizeIndex.size() == liveFileCount;
     }
 
     private boolean checkFolderConsistency(
@@ -163,7 +195,7 @@ public class Shell {
                 seenIds[child.id] = true;
                 liveNodeCount[0]++;
 
-                if (!graphHasDirectEdge(folder.id, child.id)) {
+                if (!graphHasDirectEdge(folder.id, child.id, FsGraph.CONTAIN)) {
                     valid[0] = false;
                     return;
                 }
@@ -177,8 +209,18 @@ public class Shell {
                         valid[0] = false;
                     }
                 } else if (child.type == FsNode.LINK) {
-                    FsNode target = pathTable.get(child.targetPath);
-                    if (target != null && !graphHasDirectEdge(child.id, target.id)) {
+                    if (child.targetPath == null) {
+                        valid[0] = false;
+                        return;
+                    }
+
+                    FsNode target = findNodeById(child.targetId);
+                    if (target == null
+                            || !child.targetPath.equals(target.fullPath)
+                            || !graphHasDirectEdge(
+                                    child.id,
+                                    child.targetId,
+                                    FsGraph.SYMLINK)) {
                         valid[0] = false;
                     }
                 } else {
@@ -190,7 +232,7 @@ public class Shell {
         return valid[0] && folder.children.size() == directChildCount[0];
     }
 
-    private boolean graphHasDirectEdge(int fromId, int toId) {
+    private boolean graphHasDirectEdge(int fromId, int toId, int edgeType) {
         LineCollector collector = new LineCollector();
 
         try {
@@ -199,13 +241,13 @@ public class Shell {
             return false;
         }
 
-        String expectedContainLine = "  " + toId;
-        String expectedLinkLine = "  -> " + toId;
+        String expectedLine = edgeType == FsGraph.SYMLINK
+                ? "  -> " + toId
+                : "  " + toId;
 
-        return collector.contains(expectedContainLine)
-                || collector.contains(expectedLinkLine)
-                || collector.contains(expectedContainLine + " (cycle)")
-                || collector.contains(expectedLinkLine + " (cycle)");
+        return collector.contains(expectedLine)
+                || collector.contains(expectedLine + " (cycle)")
+                || collector.contains(expectedLine + " (broken)");
     }
 
     private String expectedPath(FsNode parent, FsNode child) {
@@ -221,9 +263,6 @@ public class Shell {
 
         FsNode node = createNode(args[0], FsNode.FOLDER, 0L, currentDir);
         registerNode(node);
-        currentDir.children.insert(node);
-        graph.addEdge(currentDir.id, node.id, FsGraph.CONTAIN);
-
         return "";
     }
 
@@ -239,18 +278,13 @@ public class Shell {
         long size = 0L;
         if (args.length == 3) {
             if (!"--size".equals(args[1])) {
-                throw new IllegalArgumentException(
-                        "format ukuran: --size <n>");
+                throw new IllegalArgumentException("format ukuran: --size <n>");
             }
             size = parseNonNegativeLong(args[2], "ukuran file");
         }
 
         FsNode node = createNode(args[0], FsNode.FILE, size, currentDir);
         registerNode(node);
-        currentDir.children.insert(node);
-        graph.addEdge(currentDir.id, node.id, FsGraph.CONTAIN);
-        sizeIndex.insert(size, node.id);
-
         return "";
     }
 
@@ -265,7 +299,7 @@ public class Shell {
         }
 
         if (node.type == FsNode.LINK) {
-            node = pathTable.get(node.targetPath);
+            node = findNodeById(node.targetId);
             if (node == null || node.deleted) {
                 throw new IllegalArgumentException("link rusak");
             }
