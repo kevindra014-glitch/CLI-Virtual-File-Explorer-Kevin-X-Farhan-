@@ -330,9 +330,104 @@ public class ShellTest {
     }
 
     private static void testBTreeRangeSearchViaFindCommand() {
+        Shell shell = new Shell();
+
+        shell.execute("mkdir docs");
+        shell.execute("mkdir docs/sub");
+        shell.execute("touch /zero.txt");
+        shell.execute("touch /docs/a.txt --size 120");
+        shell.execute("touch /docs/b.txt --size 500");
+        shell.execute("touch /docs/c.txt --size 500");
+        shell.execute("touch /docs/sub/d.txt --size 700");
+        assertConsistent("setelah membuat data find", shell);
+
+        String rangeOutput = shell.execute("find --size 120..500");
+        assertContains("find batas inklusif memuat ukuran 120",
+                rangeOutput, "/docs/a.txt  120");
+        assertContains("find memuat file pertama ukuran 500",
+                rangeOutput, "/docs/b.txt  500");
+        assertContains("find memuat file kedua ukuran 500",
+                rangeOutput, "/docs/c.txt  500");
+        assertNotContains("find tidak memuat file ukuran 0",
+                rangeOutput, "/zero.txt");
+        assertNotContains("find tidak memuat file ukuran 700",
+                rangeOutput, "/docs/sub/d.txt");
+        assertConsistent("setelah find rentang 120..500", shell);
+
+        String exactSizeOutput = shell.execute("find --size 500..500");
+        check("find batas min dan max sama mengembalikan dua file",
+                countOccurrences(exactSizeOutput, ".txt") == 2,
+                "dua hasil ukuran 500",
+                String.valueOf(exactSizeOutput));
+        assertContains("find ukuran tepat 500 memuat b.txt",
+                exactSizeOutput, "/docs/b.txt  500");
+        assertContains("find ukuran tepat 500 memuat c.txt",
+                exactSizeOutput, "/docs/c.txt  500");
+        assertConsistent("setelah find ukuran tepat", shell);
+
+        String zeroOutput = shell.execute("find --size 0..0");
+        assertContains("find 0..0 memuat file default-size",
+                zeroOutput, "/zero.txt  0");
+        assertNotContains("find 0..0 tidak memuat file ukuran lain",
+                zeroOutput, "/docs/a.txt");
+        assertConsistent("setelah find 0..0", shell);
+
+        String emptyOutput = shell.execute("find --size 501..699");
+        check("find rentang tanpa hasil kosong",
+                emptyOutput == null || emptyOutput.isEmpty(),
+                "output kosong", String.valueOf(emptyOutput));
+        assertConsistent("setelah find rentang kosong", shell);
+
+        assertStartsWithError("find menolak min lebih besar dari max",
+                shell.execute("find --size 500..120"));
+        assertConsistent("setelah find rentang terbalik ditolak", shell);
+
+        assertStartsWithError("find menolak format rentang salah",
+                shell.execute("find --size 120-500"));
+        assertConsistent("setelah find format salah ditolak", shell);
     }
 
     private static void testSymlinkTreeAndCycleDetection() {
+        Shell shell = new Shell();
+
+        shell.execute("mkdir docs");
+        shell.execute("touch /docs/a.txt --size 120");
+        shell.execute("ln /docs/a.txt /shortcut");
+        shell.execute("ln / /up");
+        assertConsistent("setelah membuat symlink file dan root", shell);
+
+        String regularTree = shell.execute("tree");
+        assertContains("tree biasa menampilkan nama shortcut",
+                regularTree, "shortcut");
+        assertNotContains("tree biasa tidak menandai cycle",
+                regularTree, "(cycle)");
+        assertConsistent("setelah tree biasa", shell);
+
+        String followedTree = shell.execute("tree --follow-links");
+        assertContains("tree follow-links mendeteksi link ke root sebagai cycle",
+                followedTree, "(cycle)");
+        assertConsistent("setelah tree follow-links", shell);
+
+        Shell diamondShell = new Shell();
+        diamondShell.execute("mkdir left");
+        diamondShell.execute("mkdir right");
+        diamondShell.execute("touch /target.txt --size 10");
+        diamondShell.execute("ln /target.txt /left-link");
+
+        diamondShell.execute("cd /left");
+        diamondShell.execute("ln /target.txt shared-link");
+        diamondShell.execute("cd /right");
+        diamondShell.execute("ln /target.txt shared-link");
+        diamondShell.execute("cd /");
+
+        String diamondTree = diamondShell.execute("tree --follow-links");
+        assertNotContains("shared target bukan cycle",
+                diamondTree, "(cycle)");
+        assertConsistent("setelah traversal diamond", diamondShell);
+
+        assertStartsWithError("ln menolak target yang tidak ada",
+                shell.execute("ln /missing /broken"));
+        assertConsistent("setelah ln target tidak ada ditolak", shell);
     }
 
     private static void testRmSynchronizationAcrossAllFourStructures() {
