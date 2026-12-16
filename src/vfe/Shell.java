@@ -660,4 +660,173 @@ public class Shell {
         }
         return nodesById[id];
     }
+
+    private void ensureAvailableName(FsNode directory, String name) {
+        if (directory.children.search(name) != null) {
+            throw new IllegalArgumentException("nama sudah digunakan: " + name);
+        }
+    }
+
+    private void validateEntryName(String name) {
+        if (name == null
+                || name.isEmpty()
+                || ".".equals(name)
+                || "..".equals(name)
+                || name.indexOf('/') >= 0) {
+            throw new IllegalArgumentException("nama file/folder tidak valid");
+        }
+    }
+
+    private void requireArgumentCount(
+            String[] args,
+            int expected,
+            String usage) {
+        if (args.length != expected) {
+            throw new IllegalArgumentException("format: " + usage);
+        }
+    }
+
+    private long parseNonNegativeLong(String text, String label) {
+        long value;
+        try {
+            value = Long.parseLong(text);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(label + " harus berupa angka");
+        }
+
+        if (value < 0L) {
+            throw new IllegalArgumentException(label + " tidak boleh negatif");
+        }
+        return value;
+    }
+
+    private String resolvePath(String rawPath) {
+        if (rawPath == null || rawPath.isEmpty()) {
+            throw new IllegalArgumentException("path tidak boleh kosong");
+        }
+
+        String combined;
+        if (rawPath.charAt(0) == '/') {
+            combined = rawPath;
+        } else if (currentDir == root) {
+            combined = "/" + rawPath;
+        } else {
+            combined = currentDir.fullPath + "/" + rawPath;
+        }
+
+        String[] segments = new String[combined.length() + 1];
+        int segmentCount = 0;
+        int index = 0;
+
+        while (index < combined.length()) {
+            while (index < combined.length()
+                    && combined.charAt(index) == '/') {
+                index++;
+            }
+
+            int start = index;
+            while (index < combined.length()
+                    && combined.charAt(index) != '/') {
+                index++;
+            }
+
+            if (start == index) {
+                continue;
+            }
+
+            String segment = combined.substring(start, index);
+            if (".".equals(segment)) {
+                continue;
+            }
+
+            if ("..".equals(segment)) {
+                if (segmentCount > 0) {
+                    segmentCount--;
+                }
+                continue;
+            }
+
+            segments[segmentCount++] = segment;
+        }
+
+        if (segmentCount == 0) {
+            return "/";
+        }
+
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < segmentCount; i++) {
+            result.append('/').append(segments[i]);
+        }
+        return result.toString();
+    }
+
+    private String[] tokenize(String line) {
+        String trimmed = line.trim();
+        if (trimmed.isEmpty()) {
+            return new String[0];
+        }
+
+        String[] tokens = new String[trimmed.length()];
+        int tokenCount = 0;
+        int index = 0;
+
+        while (index < trimmed.length()) {
+            while (index < trimmed.length()
+                    && Character.isWhitespace(trimmed.charAt(index))) {
+                index++;
+            }
+
+            int start = index;
+            while (index < trimmed.length()
+                    && !Character.isWhitespace(trimmed.charAt(index))) {
+                index++;
+            }
+
+            if (start < index) {
+                tokens[tokenCount++] = trimmed.substring(start, index);
+            }
+        }
+
+        String[] result = new String[tokenCount];
+        for (int i = 0; i < tokenCount; i++) {
+            result[i] = tokens[i];
+        }
+        return result;
+    }
+
+    private String typeName(int type) {
+        if (type == FsNode.FOLDER) {
+            return "FOLDER";
+        }
+        if (type == FsNode.FILE) {
+            return "FILE";
+        }
+        return "LINK";
+    }
+
+    private static class LineCollector implements Printer {
+        private String[] lines = new String[8];
+        private int count;
+
+        @Override
+        public void print(String line) {
+            if (count == lines.length) {
+                String[] expanded = new String[lines.length * 2];
+                for (int i = 0; i < lines.length; i++) {
+                    expanded[i] = lines[i];
+                }
+                lines = expanded;
+            }
+            lines[count++] = line;
+        }
+
+        private boolean contains(String expected) {
+            for (int i = 0; i < count; i++) {
+                if (expected.equals(lines[i])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 }
