@@ -207,4 +207,75 @@ public class Shell {
                 || collector.contains(expectedContainLine + " (cycle)")
                 || collector.contains(expectedLinkLine + " (cycle)");
     }
+
+    private String expectedPath(FsNode parent, FsNode child) {
+        return parent == root
+                ? "/" + child.name
+                : parent.fullPath + "/" + child.name;
+    }
+
+    private String cmdMkdir(String[] args) {
+        requireArgumentCount(args, 1, "mkdir <name>");
+        validateEntryName(args[0]);
+        ensureAvailableName(currentDir, args[0]);
+
+        FsNode node = createNode(args[0], FsNode.FOLDER, 0L, currentDir);
+        registerNode(node);
+        currentDir.children.insert(node);
+        graph.addEdge(currentDir.id, node.id, FsGraph.CONTAIN);
+
+        return "";
+    }
+
+    private String cmdTouch(String[] args) {
+        if (args.length != 1 && args.length != 3) {
+            throw new IllegalArgumentException(
+                    "format: touch <name> [--size <n>]");
+        }
+
+        validateEntryName(args[0]);
+        ensureAvailableName(currentDir, args[0]);
+
+        long size = 0L;
+        if (args.length == 3) {
+            if (!"--size".equals(args[1])) {
+                throw new IllegalArgumentException(
+                        "format ukuran: --size <n>");
+            }
+            size = parseNonNegativeLong(args[2], "ukuran file");
+        }
+
+        FsNode node = createNode(args[0], FsNode.FILE, size, currentDir);
+        registerNode(node);
+        currentDir.children.insert(node);
+        graph.addEdge(currentDir.id, node.id, FsGraph.CONTAIN);
+        sizeIndex.insert(size, node.id);
+
+        return "";
+    }
+
+    private String cmdCd(String[] args) {
+        requireArgumentCount(args, 1, "cd <path>");
+
+        String path = resolvePath(args[0]);
+        FsNode node = pathTable.get(path);
+
+        if (node == null || node.deleted) {
+            throw new IllegalArgumentException("path tidak ditemukan");
+        }
+
+        if (node.type == FsNode.LINK) {
+            node = pathTable.get(node.targetPath);
+            if (node == null || node.deleted) {
+                throw new IllegalArgumentException("link rusak");
+            }
+        }
+
+        if (node.type != FsNode.FOLDER) {
+            throw new IllegalArgumentException("path bukan direktori");
+        }
+
+        currentDir = node;
+        return "";
+    }
 }
