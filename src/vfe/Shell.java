@@ -312,4 +312,222 @@ public class Shell {
         currentDir = node;
         return "";
     }
+
+    private String cmdLs(String[] args) {
+        if (args.length > 1) {
+            throw new IllegalArgumentException("format: ls [path]");
+        }
+
+        FsNode directory = currentDir;
+        if (args.length == 1) {
+            directory = pathTable.get(resolvePath(args[0]));
+        }
+
+        if (directory == null || directory.deleted) {
+            throw new IllegalArgumentException("path tidak ditemukan");
+        }
+        if (directory.type != FsNode.FOLDER) {
+            throw new IllegalArgumentException("path bukan direktori");
+        }
+
+        StringBuilder output = new StringBuilder();
+        directory.children.inorder(new Visitor() {
+            @Override
+            public void visit(FsNode node) {
+                if (output.length() > 0) {
+                    output.append(System.lineSeparator());
+                }
+
+                if (node.type == FsNode.FOLDER) {
+                    output.append(node.name).append("/  (dir)");
+                } else if (node.type == FsNode.FILE) {
+                    output.append(node.name)
+                            .append("  (file, ")
+                            .append(node.size)
+                            .append(')');
+                } else {
+                    output.append(node.name)
+                            .append(" -> ")
+                            .append(node.targetPath);
+
+                    FsNode target = findNodeById(node.targetId);
+                    if (target == null || target.deleted) {
+                        output.append(" (broken)");
+                    }
+                }
+            }
+        });
+
+        return output.toString();
+    }
+
+    private String cmdStat(String[] args) {
+        requireArgumentCount(args, 1, "stat <path>");
+
+        String path = resolvePath(args[0]);
+        FsNode node = pathTable.get(path);
+
+        if (node == null || node.deleted) {
+            throw new IllegalArgumentException("path tidak ditemukan");
+        }
+
+        StringBuilder output = new StringBuilder();
+        output.append("id: ").append(node.id)
+                .append(System.lineSeparator())
+                .append("name: ").append(node.name)
+                .append(System.lineSeparator())
+                .append("type: ").append(typeName(node.type))
+                .append(System.lineSeparator())
+                .append("size: ").append(node.size)
+                .append(System.lineSeparator())
+                .append("path: ").append(node.fullPath);
+
+        if (node.type == FsNode.LINK) {
+            FsNode target = findNodeById(node.targetId);
+            output.append(System.lineSeparator())
+                    .append("target: ")
+                    .append(node.targetPath)
+                    .append(System.lineSeparator())
+                    .append("status: ")
+                    .append(target == null || target.deleted ? "broken" : "active");
+        }
+
+        return output.toString();
+    }
+
+    private String cmdLn(String[] args) {
+        requireArgumentCount(args, 2, "ln <target> <name>");
+        validateEntryName(args[1]);
+
+        String targetPath = resolvePath(args[0]);
+        FsNode target = pathTable.get(targetPath);
+
+        if (target == null || target.deleted) {
+            throw new IllegalArgumentException("target tidak ditemukan");
+        }
+
+        ensureAvailableName(currentDir, args[1]);
+
+        FsNode link = createNode(args[1], FsNode.LINK, 0L, currentDir);
+        link.targetId = target.id;
+        link.targetPath = target.fullPath;
+
+        registerNode(link);
+        return "";
+    }
+
+    private String cmdTree(String[] args) {
+        boolean followLinks = false;
+
+        if (args.length == 1 && "--follow-links".equals(args[0])) {
+            followLinks = true;
+        } else if (args.length != 0) {
+            throw new IllegalArgumentException("format: tree [--follow-links]");
+        }
+
+        StringBuilder output = new StringBuilder();
+        Printer printer = new Printer() {
+            @Override
+            public void print(String line) {
+                if (output.length() > 0) {
+                    output.append(System.lineSeparator());
+                }
+                output.append(line);
+            }
+        };
+
+        FsGraph.NodeLabeler labeler = new FsGraph.NodeLabeler() {
+            @Override
+            public String label(int nodeId) {
+                FsNode node = findNodeById(nodeId);
+                if (node == null) {
+                    return "<unknown:" + nodeId + ">";
+                }
+
+                if (node == root) {
+                    return "/";
+                }
+                if (node.type == FsNode.FOLDER) {
+                    return node.name + "/";
+                }
+                return node.name;
+            }
+
+            @Override
+            public boolean isDeleted(int nodeId) {
+                FsNode node = findNodeById(nodeId);
+                return node == null || node.deleted;
+            }
+        };
+
+        graph.tree(currentDir.id, followLinks, printer, labeler);
+        return output.toString();
+    }
+
+    private String cmdFind(String[] args) {
+        if (args.length != 2 || !"--size".equals(args[0])) {
+            throw new IllegalArgumentException("format: find --size <min>..<max>");
+        }
+
+        String range = args[1];
+        int separator = range.indexOf("..");
+
+        if (separator <= 0
+                || separator != range.lastIndexOf("..")
+                || separator + 2 >= range.length()) {
+            throw new IllegalArgumentException(
+                    "format rentang harus <min>..<max>");
+        }
+
+        long min = parseNonNegativeLong(
+                range.substring(0, separator), "batas minimum");
+        long max = parseNonNegativeLong(
+                range.substring(separator + 2), "batas maksimum");
+
+        if (min > max) {
+            throw new IllegalArgumentException(
+                    "batas minimum tidak boleh lebih besar dari maksimum");
+        }
+
+        int[] ids = sizeIndex.rangeSearch(min, max);
+        StringBuilder output = new StringBuilder();
+
+        for (int id : ids) {
+            FsNode node = findNodeById(id);
+            if (node == null || node.deleted || node.type != FsNode.FILE) {
+                continue;
+            }
+
+            if (output.length() > 0) {
+                output.append(System.lineSeparator());
+            }
+            output.append(node.fullPath).append("  ").append(node.size);
+        }
+
+        return output.toString();
+    }
+
+    private String cmdRm(String[] args) {
+        requireArgumentCount(args, 1, "rm <name>");
+
+        String path = resolvePath(args[0]);
+        FsNode target = pathTable.get(path);
+
+        if (target == null || target.deleted || target == root) {
+            throw new IllegalArgumentException("path tidak ditemukan");
+        }
+
+        if (target.parent != currentDir) {
+            throw new IllegalArgumentException(
+                    "node harus berada langsung di direktori saat ini");
+        }
+
+        if (target.type == FsNode.FOLDER) {
+            throw new IllegalArgumentException(
+                    "penghapusan direktori tidak didukung");
+        }
+
+        unregisterNode(target);
+        return "";
+    }
 }
