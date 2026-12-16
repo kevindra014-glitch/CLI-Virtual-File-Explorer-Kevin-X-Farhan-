@@ -431,8 +431,178 @@ public class ShellTest {
     }
 
     private static void testRmSynchronizationAcrossAllFourStructures() {
+        Shell shell = new Shell();
+
+        shell.execute("mkdir docs");
+        shell.execute("touch /docs/a.txt --size 120");
+        shell.execute("touch /docs/b.txt --size 500");
+        shell.execute("ln /docs/a.txt /shortcut");
+        assertConsistent("sebelum rm file", shell);
+
+        shell.execute("cd /docs");
+        String rmFileOutput = shell.execute("rm a.txt");
+        check("rm file berhasil",
+                rmFileOutput == null || !rmFileOutput.startsWith("Error:"),
+                "bukan error", String.valueOf(rmFileOutput));
+        assertConsistent("setelah rm file yang ditarget symlink", shell);
+
+        assertStartsWithError("stat file terhapus tidak ditemukan",
+                shell.execute("stat /docs/a.txt"));
+        assertConsistent("setelah stat file terhapus", shell);
+
+        String findAfterRemove = shell.execute("find --size 120..500");
+        assertNotContains("find tidak memuat file yang dihapus",
+                findAfterRemove, "/docs/a.txt");
+        assertContains("find tetap memuat file yang masih hidup",
+                findAfterRemove, "/docs/b.txt");
+        assertConsistent("setelah find pasca-rm file", shell);
+
+        shell.execute("cd /");
+        String rootLs = shell.execute("ls");
+        assertContains("ls menandai shortcut sebagai broken",
+                rootLs, "(broken)");
+        assertContains("ls broken link masih menampilkan target path",
+                rootLs, "/docs/a.txt");
+        assertConsistent("setelah ls broken link", shell);
+
+        String brokenStat = shell.execute("stat /shortcut");
+        assertContains("stat broken symlink menampilkan target",
+                brokenStat, "/docs/a.txt");
+        assertContains("stat broken symlink menampilkan status",
+                brokenStat, "broken");
+        assertConsistent("setelah stat broken link", shell);
+
+        String brokenTree = shell.execute("tree");
+        assertContains("tree menampilkan broken symlink",
+                brokenTree, "(broken)");
+        assertConsistent("setelah tree broken link", shell);
+
+        String rmLinkOutput = shell.execute("rm /shortcut");
+        check("rm symlink berhasil",
+                rmLinkOutput == null || !rmLinkOutput.startsWith("Error:"),
+                "bukan error", String.valueOf(rmLinkOutput));
+        assertConsistent("setelah rm symlink", shell);
+
+        assertStartsWithError("stat symlink terhapus tidak ditemukan",
+                shell.execute("stat /shortcut"));
+        assertConsistent("setelah stat symlink terhapus", shell);
+
+        assertContains("file lain tetap ada setelah symlink dihapus",
+                shell.execute("stat /docs/b.txt"), "b.txt");
+        assertConsistent("setelah verifikasi target lain", shell);
+
+        shell.execute("touch /recycle.txt --size 777");
+        int firstId = readStatId(shell.execute("stat /recycle.txt"));
+        assertConsistent("setelah membuat recycle.txt pertama", shell);
+
+        shell.execute("rm /recycle.txt");
+        assertConsistent("setelah menghapus recycle.txt pertama", shell);
+
+        shell.execute("touch /recycle.txt --size 777");
+        int secondId = readStatId(shell.execute("stat /recycle.txt"));
+        check("node hasil buat ulang mendapat ID baru",
+                firstId >= 0 && secondId > firstId,
+                "ID baru lebih besar dari " + firstId,
+                Integer.toString(secondId));
+        assertConsistent("setelah membuat ulang nama yang sama", shell);
+
+        String recreatedFind = shell.execute("find --size 777..777");
+        check("find tidak menggandakan entry setelah nama dibuat ulang",
+                countOccurrences(recreatedFind, "/recycle.txt") == 1,
+                "satu hasil",
+                String.valueOf(recreatedFind));
+        assertConsistent("setelah find entry yang dibuat ulang", shell);
+
+        shell.execute("mkdir /empty");
+        assertStartsWithError("rm folder kosong ditolak sesuai spesifikasi",
+                shell.execute("rm /empty"));
+        assertConsistent("setelah rm folder kosong ditolak", shell);
+
+        shell.execute("mkdir /nonempty");
+        shell.execute("touch /nonempty/child.txt");
+        assertConsistent("setelah membuat folder tidak kosong", shell);
+
+        assertStartsWithError("rm folder tidak kosong ditolak",
+                shell.execute("rm /nonempty"));
+        assertConsistent("setelah rm folder tidak kosong ditolak", shell);
     }
 
     private static void testUnknownCommandAndMalformedArguments() {
+        Shell shell = new Shell();
+
+        assertStartsWithError("command tidak dikenal ditolak",
+                shell.execute("foobar"));
+        assertConsistent("setelah command tidak dikenal", shell);
+
+        assertStartsWithError("mkdir tanpa argumen ditolak",
+                shell.execute("mkdir"));
+        assertConsistent("setelah mkdir tanpa argumen", shell);
+
+        assertStartsWithError("cd tanpa argumen ditolak",
+                shell.execute("cd"));
+        assertConsistent("setelah cd tanpa argumen", shell);
+
+        assertStartsWithError("ln dengan satu argumen ditolak",
+                shell.execute("ln one-argument"));
+        assertConsistent("setelah ln kurang argumen", shell);
+
+        String mkdirWithExtraSpaces = shell.execute("mkdir    spaced");
+        check("spasi berlebih dinormalisasi sebagai whitespace",
+                mkdirWithExtraSpaces == null || !mkdirWithExtraSpaces.startsWith("Error:"),
+                "command diterima", String.valueOf(mkdirWithExtraSpaces));
+        assertConsistent("setelah command dengan spasi berlebih", shell);
+
+        assertContains("folder hasil command dengan spasi ada",
+                shell.execute("ls"), "spaced/");
+        assertConsistent("setelah ls folder spaced", shell);
+    }
+
+    private static void assertCommandSucceeded(
+        String label,
+        Shell shell,
+        String command) {
+        String output = shell.execute(command);
+        check(label,
+            output == null || !output.startsWith("Error:"),
+            "command berhasil", String.valueOf(output));
+        assertConsistent("konsistensi: " + label, shell);
+    }
+
+    private static int countOccurrences(String text, String needle) {
+        if (text == null || needle == null || needle.isEmpty()) {
+                return 0;
+        }
+
+        int count = 0;
+        int index = 0;
+        while ((index = text.indexOf(needle, index)) >= 0) {
+                count++;
+                index += needle.length();
+        }
+        return count;
+    }
+
+    private static int readStatId(String statOutput) {
+        if (statOutput == null) {
+                return -1;
+        }
+
+        String marker = "id: ";
+        int start = statOutput.indexOf(marker);
+        if (start < 0) {
+                return -1;
+        }
+
+        start += marker.length();
+        int end = statOutput.indexOf(System.lineSeparator(), start);
+        if (end < 0) {
+                end = statOutput.length();
+        }
+
+        try {
+                return Integer.parseInt(statOutput.substring(start, end).trim());
+        } catch (NumberFormatException exception) {
+                return -1;
+        }
     }
 }
