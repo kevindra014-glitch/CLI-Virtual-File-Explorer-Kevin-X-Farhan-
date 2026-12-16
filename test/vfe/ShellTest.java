@@ -291,10 +291,12 @@ public class ShellTest {
     private static void testStatMetadataAndErrorHandling() {
         Shell shell = new Shell();
 
-        shell.execute("mkdir docs");
-        shell.execute("touch /docs/a.txt --size 120");
-        shell.execute("ln /docs/a.txt /shortcut");
-        assertConsistent("setelah membuat target dan symlink", shell);
+        assertCommandSucceeded("buat docs", shell, "mkdir docs");
+        assertCommandSucceeded("masuk docs", shell, "cd /docs");
+        assertCommandSucceeded("buat a.txt", shell, "touch a.txt --size 120");
+        assertCommandSucceeded("kembali ke root", shell, "cd /");
+        assertCommandSucceeded("buat symlink shortcut",
+                shell, "ln /docs/a.txt shortcut");
 
         String fileStat = shell.execute("stat /docs/a.txt");
         assertContains("stat file ID", fileStat, "id:");
@@ -318,9 +320,9 @@ public class ShellTest {
                 shell.execute("stat /missing"));
         assertConsistent("setelah stat path tidak ada", shell);
 
-        shell.execute("cd /docs");
-        shell.execute("rm a.txt");
-        shell.execute("cd /");
+        assertCommandSucceeded("masuk docs untuk hapus file", shell, "cd /docs");
+        assertCommandSucceeded("hapus a.txt", shell, "rm a.txt");
+        assertCommandSucceeded("kembali ke root setelah hapus", shell, "cd /");
 
         assertStartsWithError("stat file yang sudah dihapus",
                 shell.execute("stat /docs/a.txt"));
@@ -332,13 +334,18 @@ public class ShellTest {
     private static void testBTreeRangeSearchViaFindCommand() {
         Shell shell = new Shell();
 
-        shell.execute("mkdir docs");
-        shell.execute("mkdir docs/sub");
-        shell.execute("touch /zero.txt");
-        shell.execute("touch /docs/a.txt --size 120");
-        shell.execute("touch /docs/b.txt --size 500");
-        shell.execute("touch /docs/c.txt --size 500");
-        shell.execute("touch /docs/sub/d.txt --size 700");
+        assertCommandSucceeded("buat docs", shell, "mkdir docs");
+        assertCommandSucceeded("buat zero.txt di root", shell, "touch zero.txt");
+
+        assertCommandSucceeded("masuk docs", shell, "cd /docs");
+        assertCommandSucceeded("buat sub di docs", shell, "mkdir sub");
+        assertCommandSucceeded("buat a.txt", shell, "touch a.txt --size 120");
+        assertCommandSucceeded("buat b.txt", shell, "touch b.txt --size 500");
+        assertCommandSucceeded("buat c.txt", shell, "touch c.txt --size 500");
+
+        assertCommandSucceeded("masuk sub", shell, "cd /docs/sub");
+        assertCommandSucceeded("buat d.txt di sub", shell, "touch d.txt --size 700");
+        assertCommandSucceeded("kembali ke root", shell, "cd /");
         assertConsistent("setelah membuat data find", shell);
 
         String rangeOutput = shell.execute("find --size 120..500");
@@ -390,35 +397,59 @@ public class ShellTest {
     private static void testSymlinkTreeAndCycleDetection() {
         Shell shell = new Shell();
 
-        shell.execute("mkdir docs");
-        shell.execute("touch /docs/a.txt --size 120");
-        shell.execute("ln /docs/a.txt /shortcut");
-        shell.execute("ln / /up");
-        assertConsistent("setelah membuat symlink file dan root", shell);
+        assertCommandSucceeded("buat docs", shell, "mkdir docs");
+        assertCommandSucceeded("masuk docs", shell, "cd /docs");
+        assertCommandSucceeded("buat a.txt", shell, "touch a.txt --size 120");
+        assertCommandSucceeded("kembali ke root", shell, "cd /");
+        assertCommandSucceeded("buat shortcut ke file",
+                shell, "ln /docs/a.txt shortcut");
+        assertCommandSucceeded("buat symlink up ke root",
+                shell, "ln / up");
+        assertCommandSucceeded("buat symlink ke folder docs",
+                shell, "ln /docs docs-link");
+        assertConsistent("setelah membuat symlink file dan folder", shell);
 
         String regularTree = shell.execute("tree");
-        assertContains("tree biasa menampilkan nama shortcut",
+        assertContains("tree biasa menampilkan shortcut",
                 regularTree, "shortcut");
-        assertNotContains("tree biasa tidak menandai cycle",
-                regularTree, "(cycle)");
+        assertContains("tree biasa menampilkan docs-link",
+                regularTree, "docs-link");
         assertConsistent("setelah tree biasa", shell);
 
         String followedTree = shell.execute("tree --follow-links");
         assertContains("tree follow-links mendeteksi link ke root sebagai cycle",
                 followedTree, "(cycle)");
+        check("tree follow-links menelusuri target folder bersama",
+                countOccurrences(followedTree, "a.txt")
+                        > countOccurrences(regularTree, "a.txt"),
+                "target file muncul tambahan saat link diikuti",
+                "regular=" + countOccurrences(regularTree, "a.txt")
+                        + ", follow=" + countOccurrences(followedTree, "a.txt"));
         assertConsistent("setelah tree follow-links", shell);
 
         Shell diamondShell = new Shell();
-        diamondShell.execute("mkdir left");
-        diamondShell.execute("mkdir right");
-        diamondShell.execute("touch /target.txt --size 10");
-        diamondShell.execute("ln /target.txt /left-link");
 
-        diamondShell.execute("cd /left");
-        diamondShell.execute("ln /target.txt shared-link");
-        diamondShell.execute("cd /right");
-        diamondShell.execute("ln /target.txt shared-link");
-        diamondShell.execute("cd /");
+        assertCommandSucceeded("diamond: buat left",
+                diamondShell, "mkdir left");
+        assertCommandSucceeded("diamond: buat right",
+                diamondShell, "mkdir right");
+        assertCommandSucceeded("diamond: buat target",
+                diamondShell, "touch target.txt --size 10");
+        assertCommandSucceeded("diamond: buat link root",
+                diamondShell, "ln /target.txt left-link");
+
+        assertCommandSucceeded("diamond: masuk left",
+                diamondShell, "cd /left");
+        assertCommandSucceeded("diamond: buat shared-link di left",
+                diamondShell, "ln /target.txt shared-link");
+
+        assertCommandSucceeded("diamond: masuk right",
+                diamondShell, "cd /right");
+        assertCommandSucceeded("diamond: buat shared-link di right",
+                diamondShell, "ln /target.txt shared-link");
+
+        assertCommandSucceeded("diamond: kembali ke root",
+                diamondShell, "cd /");
 
         String diamondTree = diamondShell.execute("tree --follow-links");
         assertNotContains("shared target bukan cycle",
@@ -426,24 +457,24 @@ public class ShellTest {
         assertConsistent("setelah traversal diamond", diamondShell);
 
         assertStartsWithError("ln menolak target yang tidak ada",
-                shell.execute("ln /missing /broken"));
+                shell.execute("ln /missing broken"));
         assertConsistent("setelah ln target tidak ada ditolak", shell);
     }
 
     private static void testRmSynchronizationAcrossAllFourStructures() {
         Shell shell = new Shell();
 
-        shell.execute("mkdir docs");
-        shell.execute("touch /docs/a.txt --size 120");
-        shell.execute("touch /docs/b.txt --size 500");
-        shell.execute("ln /docs/a.txt /shortcut");
+        assertCommandSucceeded("buat docs", shell, "mkdir docs");
+        assertCommandSucceeded("masuk docs", shell, "cd /docs");
+        assertCommandSucceeded("buat a.txt", shell, "touch a.txt --size 120");
+        assertCommandSucceeded("buat b.txt", shell, "touch b.txt --size 500");
+        assertCommandSucceeded("kembali ke root", shell, "cd /");
+        assertCommandSucceeded("buat shortcut ke a.txt",
+                shell, "ln /docs/a.txt shortcut");
         assertConsistent("sebelum rm file", shell);
 
-        shell.execute("cd /docs");
-        String rmFileOutput = shell.execute("rm a.txt");
-        check("rm file berhasil",
-                rmFileOutput == null || !rmFileOutput.startsWith("Error:"),
-                "bukan error", String.valueOf(rmFileOutput));
+        assertCommandSucceeded("masuk docs untuk rm file", shell, "cd /docs");
+        assertCommandSucceeded("rm a.txt", shell, "rm a.txt");
         assertConsistent("setelah rm file yang ditarget symlink", shell);
 
         assertStartsWithError("stat file terhapus tidak ditemukan",
@@ -457,11 +488,12 @@ public class ShellTest {
                 findAfterRemove, "/docs/b.txt");
         assertConsistent("setelah find pasca-rm file", shell);
 
-        shell.execute("cd /");
+        assertCommandSucceeded("kembali ke root untuk cek shortcut",
+                shell, "cd /");
         String rootLs = shell.execute("ls");
         assertContains("ls menandai shortcut sebagai broken",
                 rootLs, "(broken)");
-        assertContains("ls broken link masih menampilkan target path",
+        assertContains("ls broken link menampilkan target path",
                 rootLs, "/docs/a.txt");
         assertConsistent("setelah ls broken link", shell);
 
@@ -477,10 +509,7 @@ public class ShellTest {
                 brokenTree, "(broken)");
         assertConsistent("setelah tree broken link", shell);
 
-        String rmLinkOutput = shell.execute("rm /shortcut");
-        check("rm symlink berhasil",
-                rmLinkOutput == null || !rmLinkOutput.startsWith("Error:"),
-                "bukan error", String.valueOf(rmLinkOutput));
+        assertCommandSucceeded("rm symlink shortcut", shell, "rm shortcut");
         assertConsistent("setelah rm symlink", shell);
 
         assertStartsWithError("stat symlink terhapus tidak ditemukan",
@@ -491,14 +520,17 @@ public class ShellTest {
                 shell.execute("stat /docs/b.txt"), "b.txt");
         assertConsistent("setelah verifikasi target lain", shell);
 
-        shell.execute("touch /recycle.txt --size 777");
+        assertCommandSucceeded("buat recycle.txt pertama",
+                shell, "touch recycle.txt --size 777");
         int firstId = readStatId(shell.execute("stat /recycle.txt"));
         assertConsistent("setelah membuat recycle.txt pertama", shell);
 
-        shell.execute("rm /recycle.txt");
+        assertCommandSucceeded("hapus recycle.txt pertama",
+                shell, "rm recycle.txt");
         assertConsistent("setelah menghapus recycle.txt pertama", shell);
 
-        shell.execute("touch /recycle.txt --size 777");
+        assertCommandSucceeded("buat ulang recycle.txt",
+                shell, "touch recycle.txt --size 777");
         int secondId = readStatId(shell.execute("stat /recycle.txt"));
         check("node hasil buat ulang mendapat ID baru",
                 firstId >= 0 && secondId > firstId,
@@ -513,17 +545,20 @@ public class ShellTest {
                 String.valueOf(recreatedFind));
         assertConsistent("setelah find entry yang dibuat ulang", shell);
 
-        shell.execute("mkdir /empty");
+        assertCommandSucceeded("buat folder kosong", shell, "mkdir empty");
         assertStartsWithError("rm folder kosong ditolak sesuai spesifikasi",
-                shell.execute("rm /empty"));
+                shell.execute("rm empty"));
         assertConsistent("setelah rm folder kosong ditolak", shell);
 
-        shell.execute("mkdir /nonempty");
-        shell.execute("touch /nonempty/child.txt");
+        assertCommandSucceeded("buat folder nonempty", shell, "mkdir nonempty");
+        assertCommandSucceeded("masuk folder nonempty", shell, "cd /nonempty");
+        assertCommandSucceeded("buat child di nonempty",
+                shell, "touch child.txt");
+        assertCommandSucceeded("kembali ke root", shell, "cd /");
         assertConsistent("setelah membuat folder tidak kosong", shell);
 
         assertStartsWithError("rm folder tidak kosong ditolak",
-                shell.execute("rm /nonempty"));
+                shell.execute("rm nonempty"));
         assertConsistent("setelah rm folder tidak kosong ditolak", shell);
     }
 
